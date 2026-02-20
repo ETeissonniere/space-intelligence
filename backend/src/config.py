@@ -1,0 +1,18 @@
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    database_url: str = "postgresql+asyncpg://satdb:satdb_dev@db:5432/satdb"
+    redis_url: str = "redis://redis:6379/0"
+    nasa_api_key: str = "DEMO_KEY"
+    skyfield_data_dir: str = "/app/skyfield_data"
+
+    celestrak_interval_hours: int = 6
+    horizons_interval_hours: int = 24
+    sbdb_interval_hours: int = 168  # weekly
+    neows_interval_hours: int = 12
+
+    model_config = {"env_file": ".env"}
+
+
+settings = Settings()

@@ -1,0 +1,56 @@
+import { create } from "zustand";
+
+export const useStore = create((set) => ({
+  // View
+  viewMode: "solar_system", // 'solar_system' | 'earth_orbit'
+  setViewMode: (mode) => set({ viewMode: mode }),
+
+  // Timeline
+  currentTime: new Date(),
+  isPlaying: false,
+  playSpeed: 1,
+  setCurrentTime: (t) => set({ currentTime: t }),
+  togglePlay: () => set((s) => ({ isPlaying: !s.isPlaying })),
+  setPlaySpeed: (speed) => set({ playSpeed: speed }),
+
+  // Selection
+  selectedObjectId: null,
+  selectedObject: null,
+  selectObject: (id) => set({ selectedObjectId: id, selectedObject: null }),
+  setSelectedObjectData: (data) => set({ selectedObject: data }),
+  clearSelection: () =>
+    set({ selectedObjectId: null, selectedObject: null, orbitTrajectory: null }),
+
+  // Hover
+  hoveredObjectId: null,
+  hoveredObjectName: null,
+  hoveredObjectType: null,
+  setHover: (id, name, type) =>
+    set({ hoveredObjectId: id, hoveredObjectName: name, hoveredObjectType: type }),
+  clearHover: () =>
+    set({ hoveredObjectId: null, hoveredObjectName: null, hoveredObjectType: null }),
+
+  // Orbit trajectory for selected/hovered object
+  orbitTrajectory: null,
+  hoverOrbitTrajectory: null,
+  setOrbitTrajectory: (d) => set({ orbitTrajectory: d }),
+  setHoverOrbitTrajectory: (d) => set({ hoverOrbitTrajectory: d }),
+
+  // Search filter
+  searchFilterIds: null, // null = show all, [] = show none, [1,2,3] = show these
+  setSearchFilterIds: (ids) => set({ searchFilterIds: ids }),
+
+  // Data
+  planetPositions: null,
+  satellitePositions: null,
+  asteroidElements: null,
+  stats: null,
+  setPlanetPositions: (d) => set({ planetPositions: d }),
+  setSatellitePositions: (d) => set({ satellitePositions: d }),
+  setAsteroidElements: (d) => set({ asteroidElements: d }),
+  setStats: (d) => set({ stats: d }),
+
+  // Loading
+  loading: true,
+  setLoading: (v) => set({ loading: v }),
+}));

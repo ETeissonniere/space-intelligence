@@ -1,0 +1,311 @@
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.database import get_db
+from src.models import CelestialObject, EphemerisCache, OrbitalElement
+from src.services.propagator import propagate_omm_batch, propagate_omm_trajectory
+
+router = APIRouter()
+
+
+@router.get("/positions/planets")
+async def get_planet_positions(
+    time: datetime | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    if time is None:
+        time = datetime.now(timezone.utc)
+
+    planet_types = ("star", "planet", "dwarf_planet", "moon")
+    obj_q = select(CelestialObject).where(CelestialObject.object_type.in_(planet_types))
+    objects = (await db.execute(obj_q)).scalars().all()
+
+    bodies = []
+    for obj in objects:
+        eph_q = (
+            select(EphemerisCache)
+            .where(EphemerisCache.object_id == obj.id)
+            .order_by(EphemerisCache.timestamp.desc())
+            .limit(1)
+        )
+        eph = (await db.execute(eph_q)).scalar_one_or_none()
+
+        if eph:
+            bodies.append({
+                "id": obj.id,
+                "name": obj.name,
+                "type": obj.object_type,
+                "x": eph.x,
+                "y": eph.y,
+                "z": eph.z,
+                "radius_km": obj.radius_km or 0,
+            })
+
+    return {
+        "time": time.isoformat(),
+        "coordinate_frame": "heliocentric_ecliptic_j2000",
+        "unit": "km",
+        "bodies": bodies,
+    }
+
+
+@router.get("/positions/satellites")
+async def get_satellite_positions(
+    time: datetime | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    if time is None:
+        time = datetime.now(timezone.utc)
+
+    sat_types = ("satellite", "rocket_body", "debris")
+    q = (
+        select(
+            CelestialObject.id,
+            CelestialObject.name,
+            CelestialObject.object_type,
+            CelestialObject.norad_id,
+            OrbitalElement.epoch,
+            OrbitalElement.bstar,
+            OrbitalElement.mean_motion,
+            OrbitalElement.mean_motion_dot,
+            OrbitalElement.eccentricity,
+            OrbitalElement.inclination_deg,
+            OrbitalElement.longitude_asc_node_deg,
+            OrbitalElement.arg_perihelion_deg,
+            OrbitalElement.mean_anomaly_deg,
+        )
+        .join(OrbitalElement, OrbitalElement.object_id == CelestialObject.id)
+        .where(
+            CelestialObject.object_type.in_(sat_types),
+            OrbitalElement.is_current == True,
+            OrbitalElement.mean_motion.isnot(None),
+        )
+    )
+    rows = (await db.execute(q)).all()
+
+    if not rows:
+        return {
+            "time": time.isoformat(),
+            "coordinate_frame": "eci_teme",
+            "unit": "km",
+            "count": 0,
+            "ids": [], "names": [], "types": [], "x": [], "y": [], "z": [],
+        }
+
+    ids = []
+    names = []
+    types = []
+    elements = []
+    for row in rows:
+        (obj_id, name, obj_type, norad_id, epoch, bstar, mean_motion,
+         mean_motion_dot, eccentricity, inclination_deg,
+         longitude_asc_node_deg, arg_perihelion_deg, mean_anomaly_deg) = row
+        ids.append(obj_id)
+        names.append(name)
+        types.append(obj_type)
+        elements.append({
+            "norad_id": norad_id,
+            "epoch": epoch,
+            "bstar": bstar,
+            "mean_motion": mean_motion,
+            "mean_motion_dot": mean_motion_dot,
+            "eccentricity": eccentricity,
+            "inclination_deg": inclination_deg,
+            "longitude_asc_node_deg": longitude_asc_node_deg,
+            "arg_perihelion_deg": arg_perihelion_deg,
+            "mean_anomaly_deg": mean_anomaly_deg,
+        })
+
+    positions = propagate_omm_batch(elements, time)
+
+    valid_ids = []
+    valid_names = []
+    valid_types = []
+    valid_x = []
+    valid_y = []
+    valid_z = []
+    for i, (x, y, z) in enumerate(positions):
+        if x is not None:
+            valid_ids.append(ids[i])
+            valid_names.append(names[i])
+            valid_types.append(types[i])
+            valid_x.append(round(x, 3))
+            valid_y.append(round(y, 3))
+            valid_z.append(round(z, 3))
+
+    return {
+        "time": time.isoformat(),
+        "coordinate_frame": "eci_teme",
+        "unit": "km",
+        "count": len(valid_ids),
+        "ids": valid_ids,
+        "names": valid_names,
+        "types": valid_types,
+        "x": valid_x,
+        "y": valid_y,
+        "z": valid_z,
+    }
+
+
+@router.get("/positions/asteroids")
+async def get_asteroid_positions(
+    limit: int = Query(default=5000, le=50000),
+    db: AsyncSession = Depends(get_db),
+):
+    q = (
+        select(
+            CelestialObject.id,
+            CelestialObject.name,
+            OrbitalElement.semi_major_axis_au,
+            OrbitalElement.eccentricity,
+            OrbitalElement.inclination_deg,
+            OrbitalElement.arg_perihelion_deg,
+            OrbitalElement.longitude_asc_node_deg,
+            OrbitalElement.mean_anomaly_deg,
+            OrbitalElement.epoch,
+        )
+        .join(OrbitalElement, OrbitalElement.object_id == CelestialObject.id)
+        .where(
+            CelestialObject.object_type.in_(("asteroid", "comet")),
+            OrbitalElement.is_current == True,
+            OrbitalElement.semi_major_axis_au.isnot(None),
+            OrbitalElement.eccentricity.isnot(None),
+        )
+        .limit(limit)
+    )
+    rows = (await db.execute(q)).all()
+
+    ids = []
+    names_list = []
+    a_list = []
+    e_list = []
+    i_list = []
+    omega_list = []
+    Omega_list = []
+    M0_list = []
+    epoch_list = []
+
+    for row in rows:
+        obj_id, name, a, e, inc, omega, big_omega, m0, epoch = row
+        ids.append(obj_id)
+        names_list.append(name)
+        a_list.append(a)
+        e_list.append(e)
+        i_list.append(inc or 0)
+        omega_list.append(omega or 0)
+        Omega_list.append(big_omega or 0)
+        M0_list.append(m0 or 0)
+        epoch_list.append(epoch.timestamp() / 86400 + 2440587.5 if epoch else 2451545.0)
+
+    return {
+        "count": len(ids),
+        "ids": ids,
+        "names": names_list,
+        "a": a_list,
+        "e": e_list,
+        "i": i_list,
+        "omega": omega_list,
+        "Omega": Omega_list,
+        "M0": M0_list,
+        "epoch": epoch_list,
+    }
+
+
+_PLANET_KEPLERIAN = {
+    "Mercury": {"a": 0.387, "e": 0.2056, "i": 7.0, "omega": 29.1, "Omega": 48.3},
+    "Venus": {"a": 0.723, "e": 0.0068, "i": 3.39, "omega": 55.2, "Omega": 76.7},
+    "Earth": {"a": 1.000, "e": 0.0167, "i": 0.0, "omega": 114.2, "Omega": -11.3},
+    "Mars": {"a": 1.524, "e": 0.0934, "i": 1.85, "omega": 286.5, "Omega": 49.6},
+    "Jupiter": {"a": 5.203, "e": 0.0489, "i": 1.30, "omega": 275.1, "Omega": 100.5},
+    "Saturn": {"a": 9.537, "e": 0.0565, "i": 2.49, "omega": 336.0, "Omega": 113.7},
+    "Uranus": {"a": 19.19, "e": 0.0463, "i": 0.77, "omega": 96.5, "Omega": 74.0},
+    "Neptune": {"a": 30.07, "e": 0.0095, "i": 1.77, "omega": 265.6, "Omega": 131.8},
+    "Pluto": {"a": 39.48, "e": 0.2488, "i": 17.16, "omega": 113.8, "Omega": 110.3},
+}
+
+
+@router.get("/positions/trajectory/{object_id}")
+async def get_object_trajectory(
+    object_id: int,
+    steps: int = Query(default=120, le=360),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get trajectory points for a single object (one full orbit)."""
+    obj_q = select(CelestialObject).where(CelestialObject.id == object_id)
+    obj = (await db.execute(obj_q)).scalar_one_or_none()
+    if not obj:
+        raise HTTPException(status_code=404, detail="Object not found")
+
+    # Planets/dwarf planets: return known Keplerian elements
+    if obj.object_type in ("planet", "dwarf_planet", "star") and obj.name in _PLANET_KEPLERIAN:
+        k = _PLANET_KEPLERIAN[obj.name]
+        return {
+            "object_id": object_id,
+            "type": "keplerian",
+            **k,
+        }
+
+    elem_q = (
+        select(OrbitalElement)
+        .where(OrbitalElement.object_id == object_id, OrbitalElement.is_current == True)
+        .limit(1)
+    )
+    elem = (await db.execute(elem_q)).scalar_one_or_none()
+    if not elem:
+        raise HTTPException(status_code=404, detail="No orbital elements")
+
+    # Satellite with mean_motion (TLE-based) -> SGP4 trajectory
+    if elem.mean_motion and elem.mean_motion > 0:
+        period_minutes = 1440.0 / elem.mean_motion
+        step_minutes = period_minutes / steps
+        now = datetime.now(timezone.utc)
+
+        elem_dict = {
+            "norad_id": obj.norad_id,
+            "epoch": elem.epoch,
+            "bstar": elem.bstar,
+            "mean_motion": elem.mean_motion,
+            "mean_motion_dot": elem.mean_motion_dot,
+            "eccentricity": elem.eccentricity,
+            "inclination_deg": elem.inclination_deg,
+            "longitude_asc_node_deg": elem.longitude_asc_node_deg,
+            "arg_perihelion_deg": elem.arg_perihelion_deg,
+            "mean_anomaly_deg": elem.mean_anomaly_deg,
+        }
+
+        positions = propagate_omm_trajectory(elem_dict, now, steps, step_minutes)
+        x_list = []
+        y_list = []
+        z_list = []
+        for px, py, pz in positions:
+            if px is not None:
+                x_list.append(round(px, 3))
+                y_list.append(round(py, 3))
+                z_list.append(round(pz, 3))
+
+        return {
+            "object_id": object_id,
+            "coordinate_frame": "eci_teme",
+            "unit": "km",
+            "count": len(x_list),
+            "x": x_list,
+            "y": y_list,
+            "z": z_list,
+        }
+
+    # Keplerian object (asteroid/comet) -> return elements for client-side rendering
+    if elem.semi_major_axis_au and elem.eccentricity is not None:
+        return {
+            "object_id": object_id,
+            "type": "keplerian",
+            "a": elem.semi_major_axis_au,
+            "e": elem.eccentricity,
+            "i": elem.inclination_deg or 0,
+            "omega": elem.arg_perihelion_deg or 0,
+            "Omega": elem.longitude_asc_node_deg or 0,
+        }
+
+    raise HTTPException(status_code=404, detail="Cannot compute trajectory")

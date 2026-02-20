@@ -1,0 +1,268 @@
+import * as THREE from "three";
+import { EARTH_SCALE, SAT_TYPE_COLORS } from "./constants.js";
+
+const EARTH_TEXTURE_URL = "https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Blue_Marble_2002.png/1280px-Blue_Marble_2002.png";
+
+export class EarthOrbitView {
+  constructor(scene) {
+    this.group = new THREE.Group();
+    scene.add(this.group);
+
+    this.satellitePoints = null;
+    this.satelliteIds = null;
+    this.satelliteNames = null;
+    this.satelliteTypes = null;
+
+    // Highlight state
+    this._highlightedIndex = -1;
+    this._highlightSprite = null;
+    this._filterSet = null; // Set of object IDs to show, or null for all
+
+    this._initEarth();
+  }
+
+  _initEarth() {
+    const earthGeo = new THREE.SphereGeometry(EARTH_SCALE.earthRadius, 64, 64);
+
+    // Load Earth texture
+    const loader = new THREE.TextureLoader();
+    const earthMat = new THREE.MeshStandardMaterial({
+      color: 0x2244aa,
+      roughness: 0.8,
+      metalness: 0.1,
+    });
+    this.earthMesh = new THREE.Mesh(earthGeo, earthMat);
+    this.earthMesh.userData = { name: "Earth", type: "planet" };
+    this.group.add(this.earthMesh);
+
+    // Load texture async
+    loader.load(
+      EARTH_TEXTURE_URL,
+      (texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        earthMat.map = texture;
+        earthMat.color.set(0xffffff);
+        earthMat.needsUpdate = true;
+      },
+      undefined,
+      () => {
+        // Fallback: keep blue color
+      }
+    );
+
+    // Grid lines on earth (latitude/longitude wireframe)
+    const wireGeo = new THREE.SphereGeometry(EARTH_SCALE.earthRadius * 1.001, 24, 18);
+    const wireMat = new THREE.MeshBasicMaterial({
+      color: 0x3366aa,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.08,
+    });
+    const wireframe = new THREE.Mesh(wireGeo, wireMat);
+    this.group.add(wireframe);
+
+    // Light for Earth view
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight.position.set(50, 30, 50);
+    this.group.add(dirLight);
+    this.group.add(new THREE.AmbientLight(0x334466, 0.6));
+
+    // Atmosphere glow
+    const atmosGeo = new THREE.SphereGeometry(EARTH_SCALE.earthRadius * 1.02, 64, 64);
+    const atmosMat = new THREE.MeshBasicMaterial({
+      color: 0x4488ff,
+      transparent: true,
+      opacity: 0.08,
+      side: THREE.BackSide,
+    });
+    this.group.add(new THREE.Mesh(atmosGeo, atmosMat));
+
+    // Orbit altitude rings (LEO, MEO, GEO)
+    this._addOrbitRing(EARTH_SCALE.earthRadius + 0.4, 0x335577, "LEO ~400km");
+    this._addOrbitRing(EARTH_SCALE.earthRadius + 20.2, 0x335555, "MEO ~20200km");
+    this._addOrbitRing(EARTH_SCALE.earthRadius + 35.786, 0x553355, "GEO ~35786km");
+
+    // Create highlight indicator sprite
+    this._createHighlightSprite();
+  }
+
+  _createHighlightSprite() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+
+    // Draw a ring
+    ctx.strokeStyle = "#44aaff";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(32, 32, 24, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Draw crosshair
+    ctx.strokeStyle = "#44aaff";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(32, 4);
+    ctx.lineTo(32, 18);
+    ctx.moveTo(32, 46);
+    ctx.lineTo(32, 60);
+    ctx.moveTo(4, 32);
+    ctx.lineTo(18, 32);
+    ctx.moveTo(46, 32);
+    ctx.lineTo(60, 32);
+    ctx.stroke();
+
+    const texture = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false,
+    });
+    this._highlightSprite = new THREE.Sprite(mat);
+    this._highlightSprite.scale.set(1.5, 1.5, 1);
+    this._highlightSprite.visible = false;
+    this.group.add(this._highlightSprite);
+  }
+
+  _addOrbitRing(radiusScene, color, label) {
+    const ringGeo = new THREE.RingGeometry(radiusScene - 0.02, radiusScene + 0.02, 128);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.15,
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    this.group.add(ring);
+  }
+
+  setFilter(idSet) {
+    this._filterSet = idSet;
+  }
+
+  highlightSatellite(index) {
+    if (index === this._highlightedIndex) return;
+    this._highlightedIndex = index;
+
+    if (index < 0 || !this.satellitePoints) {
+      this._highlightSprite.visible = false;
+      return;
+    }
+
+    const positions = this.satellitePoints.geometry.attributes.position.array;
+    const x = positions[index * 3];
+    const y = positions[index * 3 + 1];
+    const z = positions[index * 3 + 2];
+
+    this._highlightSprite.position.set(x, y, z);
+    this._highlightSprite.visible = true;
+  }
+
+  highlightById(objectId) {
+    if (!this.satelliteIds || !objectId) {
+      this.highlightSatellite(-1);
+      return;
+    }
+    const idx = this.satelliteIds.indexOf(objectId);
+    this.highlightSatellite(idx);
+  }
+
+  update(time, satData) {
+    if (!satData || satData.count === 0) return;
+
+    // Rotate Earth slowly
+    if (this.earthMesh) {
+      this.earthMesh.rotation.y += 0.0003;
+    }
+
+    if (!this.satellitePoints) {
+      this._initSatellitePoints(satData);
+    }
+
+    this._updatePositions(satData);
+  }
+
+  _initSatellitePoints(data) {
+    const maxCount = 60000;
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array(maxCount * 3);
+    const colors = new Float32Array(maxCount * 3);
+    const sizes = new Float32Array(maxCount);
+
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
+
+    const mat = new THREE.PointsMaterial({
+      size: 0.15,
+      vertexColors: true,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.85,
+    });
+
+    this.satellitePoints = new THREE.Points(geo, mat);
+    this.group.add(this.satellitePoints);
+  }
+
+  _updatePositions(data) {
+    const positions = this.satellitePoints.geometry.attributes.position.array;
+    const colors = this.satellitePoints.geometry.attributes.color.array;
+
+    this.satelliteIds = data.ids;
+    this.satelliteNames = data.names;
+    this.satelliteTypes = data.types;
+
+    const filterSet = this._filterSet;
+    let drawCount = 0;
+
+    for (let i = 0; i < data.count; i++) {
+      // Apply search filter
+      if (filterSet && !filterSet.has(data.ids[i])) {
+        continue;
+      }
+
+      // Convert km to scene units (1 unit = 1000 km)
+      const sx = data.x[i] * EARTH_SCALE.distanceFactor;
+      const sy = data.z[i] * EARTH_SCALE.distanceFactor; // ECI z -> scene y
+      const sz = -data.y[i] * EARTH_SCALE.distanceFactor; // ECI y -> scene -z
+
+      positions[drawCount * 3] = sx;
+      positions[drawCount * 3 + 1] = sy;
+      positions[drawCount * 3 + 2] = sz;
+
+      const typeColor = SAT_TYPE_COLORS[data.types[i]] || SAT_TYPE_COLORS.unknown;
+      colors[drawCount * 3] = typeColor[0];
+      colors[drawCount * 3 + 1] = typeColor[1];
+      colors[drawCount * 3 + 2] = typeColor[2];
+
+      drawCount++;
+    }
+
+    this.satellitePoints.geometry.setDrawRange(0, drawCount);
+    this.satellitePoints.geometry.attributes.position.needsUpdate = true;
+    this.satellitePoints.geometry.attributes.color.needsUpdate = true;
+  }
+
+  show() {
+    this.group.visible = true;
+  }
+
+  hide() {
+    this.group.visible = false;
+  }
+
+  getEarthMesh() {
+    return this.earthMesh;
+  }
+
+  getSatelliteIdAtIndex(index) {
+    return this.satelliteIds ? this.satelliteIds[index] : null;
+  }
+
+  getSatelliteNameAtIndex(index) {
+    return this.satelliteNames ? this.satelliteNames[index] : null;
+  }
+}

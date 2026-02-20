@@ -1,0 +1,84 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: satdb
+      POSTGRES_USER: satdb
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-satdb_dev}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U satdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://satdb:${DB_PASSWORD:-satdb_dev}@db:5432/satdb
+      REDIS_URL: redis://redis:6379/0
+      NASA_API_KEY: ${NASA_API_KEY:-DEMO_KEY}
+      SKYFIELD_DATA_DIR: /app/skyfield_data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend/src:/app/src
+      - skyfield_data:/app/skyfield_data
+    command: uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 --reload
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+asyncpg://satdb:${DB_PASSWORD:-satdb_dev}@db:5432/satdb
+      REDIS_URL: redis://redis:6379/0
+      NASA_API_KEY: ${NASA_API_KEY:-DEMO_KEY}
+      SKYFIELD_DATA_DIR: /app/skyfield_data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend/src:/app/src
+      - skyfield_data:/app/skyfield_data
+    command: uv run python -m src.ingestion.worker
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+      - ./frontend/index.html:/app/index.html
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  skyfield_data:

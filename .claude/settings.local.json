@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:ssd-api.jpl.nasa.gov)",
+      "WebFetch(domain:celestrak.org)",
+      "WebFetch(domain:api.nasa.gov)",
+      "WebFetch(domain:ssd.jpl.nasa.gov)",
+      "WebFetch(domain:rhodesmill.org)",
+      "Bash(docker compose build:*)",
+      "Bash(docker compose up:*)",
+      "Bash(docker compose restart:*)",
+      "Bash(docker compose down:*)",
+      "WebFetch(domain:planet4589.org)",
+      "Bash(curl:*)",
+      "Bash(python3:*)",
+      "Bash(docker compose exec:*)",
+      "Bash(wc:*)",
+      "Bash(git init:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ]
+  }
+}
