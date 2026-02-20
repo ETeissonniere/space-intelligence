@@ -38,8 +38,12 @@ export async function getAsteroidElements(limit = 5000) {
   return fetchJSON(`${BASE}/positions/asteroids`, { limit });
 }
 
-export async function searchObjects(query, limit = 20) {
-  return fetchJSON(`${BASE}/objects`, { search: query, limit });
+export async function searchObjects(query, limit = 20, filters = {}) {
+  return fetchJSON(`${BASE}/objects`, { search: query || undefined, limit, ...filters });
+}
+
+export async function getFilterOptions() {
+  return fetchJSON(`${BASE}/filters`);
 }
 
 export async function getObjectTrajectory(objectId, steps = 120) {

@@ -40,6 +40,16 @@ export const useStore = create((set) => ({
   searchFilterIds: null, // null = show all, [] = show none, [1,2,3] = show these
   setSearchFilterIds: (ids) => set({ searchFilterIds: ids }),
 
+  // Advanced filters
+  activeFilters: {}, // { type: "satellite", source: "celestrak", owner: "SpaceX", ... }
+  filterOptions: null, // cached /api/filters response
+  setActiveFilters: (filters) => set({ activeFilters: filters }),
+  setFilterOptions: (opts) => set({ filterOptions: opts }),
+
+  // Color mode
+  colorMode: "type", // 'type' | 'orbit_class' | 'age' | 'country'
+  setColorMode: (mode) => set({ colorMode: mode }),
+
   // Data
   planetPositions: null,
   satellitePositions: null,

@@ -1,16 +1,23 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useStore } from "../store.js";
 import { searchObjects } from "../api/client.js";
+import FilterPanel from "./FilterPanel.jsx";
 
 export default function Toolbar() {
-  const { viewMode, setViewMode, stats, selectObject, setSearchFilterIds } = useStore();
+  const { viewMode, setViewMode, stats, selectObject, setSearchFilterIds, activeFilters } =
+    useStore();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [showResults, setShowResults] = useState(false);
   const debounceRef = useRef(null);
 
+  const hasFilters = Object.values(activeFilters).some((v) => v);
+
+  // Combined search + filter effect
   useEffect(() => {
-    if (!query || query.length < 2) {
+    const hasQuery = query && query.length >= 2;
+
+    if (!hasQuery && !hasFilters) {
       setResults([]);
       setShowResults(false);
       setSearchFilterIds(null);
@@ -20,15 +27,23 @@ export default function Toolbar() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       try {
-        const data = await searchObjects(query, 100);
+        const limit = hasFilters ? 5000 : 100;
+        const data = await searchObjects(
+          hasQuery ? query : undefined,
+          limit,
+          activeFilters,
+        );
         const items = data.items || [];
-        setResults(items.slice(0, 20));
-        setShowResults(true);
+
+        if (hasQuery) {
+          setResults(items.slice(0, 20));
+          setShowResults(true);
+        }
 
         if (items.length > 0) {
           setSearchFilterIds(items.map((o) => o.id));
         } else {
-          setSearchFilterIds(null);
+          setSearchFilterIds([]);
         }
       } catch (e) {
         console.warn("Search failed:", e);
@@ -38,20 +53,20 @@ export default function Toolbar() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [query]);
+  }, [query, activeFilters]);
 
   const handleSelect = (obj) => {
     selectObject(obj.id);
     setQuery("");
     setShowResults(false);
-    setSearchFilterIds(null);
+    if (!hasFilters) setSearchFilterIds(null);
   };
 
   const handleClear = () => {
     setQuery("");
     setResults([]);
     setShowResults(false);
-    setSearchFilterIds(null);
+    if (!hasFilters) setSearchFilterIds(null);
   };
 
   const totalStr = stats ? stats.total_objects.toLocaleString() : "...";
@@ -105,6 +120,8 @@ export default function Toolbar() {
           </div>
         )}
       </div>
+
+      <FilterPanel />
 
       <div className="stats-badge">
         <span className="stats-count">{totalStr}</span>

@@ -560,6 +560,228 @@
   letter-spacing: 0.3px;
 }
 
+/* ============ Filter Panel ============ */
+.filter-panel-wrapper {
+  position: relative;
+}
+
+.filter-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background: rgba(12, 14, 30, 0.88);
+  border: 1px solid rgba(100, 140, 255, 0.2);
+  border-radius: 10px;
+  color: #7788bb;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  backdrop-filter: blur(12px);
+  white-space: nowrap;
+}
+
+.filter-toggle:hover {
+  border-color: rgba(100, 140, 255, 0.4);
+  color: #99aadd;
+}
+
+.filter-toggle.has-filters {
+  border-color: rgba(100, 180, 255, 0.5);
+  color: #88bbff;
+}
+
+.filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  background: rgba(60, 100, 255, 0.35);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 9px;
+}
+
+.filter-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 6px;
+  padding: 12px;
+  background: rgba(12, 14, 30, 0.96);
+  border: 1px solid rgba(100, 140, 255, 0.25);
+  border-radius: 10px;
+  min-width: 260px;
+  backdrop-filter: blur(16px);
+  z-index: 30;
+  animation: fadeInScale 0.2s ease-out;
+}
+
+.filter-row {
+  margin-bottom: 10px;
+}
+
+.filter-row:last-child {
+  margin-bottom: 0;
+}
+
+.filter-row label {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: #556688;
+  letter-spacing: 0.6px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.filter-row select {
+  width: 100%;
+  padding: 7px 10px;
+  background: rgba(10, 10, 25, 0.8);
+  border: 1px solid rgba(100, 140, 255, 0.2);
+  border-radius: 6px;
+  color: #bccdef;
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.2s;
+  cursor: pointer;
+}
+
+.filter-row select:focus {
+  border-color: rgba(100, 140, 255, 0.5);
+}
+
+.filter-checkbox-label {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px !important;
+  text-transform: none !important;
+  color: #8899bb !important;
+  letter-spacing: 0 !important;
+}
+
+.filter-checkbox-label input[type="checkbox"] {
+  accent-color: #4488ff;
+  width: 14px;
+  height: 14px;
+}
+
+.filter-clear-btn {
+  width: 100%;
+  padding: 7px;
+  margin-top: 6px;
+  background: rgba(200, 60, 60, 0.12);
+  border: 1px solid rgba(200, 80, 80, 0.25);
+  border-radius: 6px;
+  color: #cc6666;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.filter-clear-btn:hover {
+  background: rgba(200, 60, 60, 0.2);
+  color: #ee7777;
+}
+
+/* ============ Color Mode Selector ============ */
+.color-mode-selector {
+  position: absolute;
+  bottom: 70px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 10;
+  animation: slideUp 0.4s ease-out;
+}
+
+.color-mode-label {
+  font-size: 11px;
+  color: #556688;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+}
+
+.color-mode-buttons {
+  display: flex;
+  background: rgba(12, 14, 30, 0.88);
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(100, 140, 255, 0.2);
+  backdrop-filter: blur(12px);
+}
+
+.color-mode-buttons button {
+  padding: 6px 12px;
+  background: transparent;
+  color: #7788bb;
+  border: none;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  border-right: 1px solid rgba(100, 140, 255, 0.1);
+}
+
+.color-mode-buttons button:last-child {
+  border-right: none;
+}
+
+.color-mode-buttons button.active {
+  background: linear-gradient(135deg, rgba(60, 100, 255, 0.3), rgba(80, 120, 255, 0.15));
+  color: #fff;
+}
+
+.color-mode-buttons button:hover:not(.active) {
+  background: rgba(60, 100, 255, 0.1);
+  color: #99aadd;
+}
+
+/* ============ Color Legend ============ */
+.color-legend {
+  position: absolute;
+  bottom: 70px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  background: rgba(12, 14, 30, 0.88);
+  border: 1px solid rgba(100, 140, 255, 0.2);
+  border-radius: 10px;
+  z-index: 10;
+  backdrop-filter: blur(12px);
+  animation: fadeInScale 0.2s ease-out;
+}
+
+.color-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.color-legend-label {
+  font-size: 11px;
+  color: #8899bb;
+  white-space: nowrap;
+}
+
 /* ============ Scrollbar ============ */
 ::-webkit-scrollbar {
   width: 5px;

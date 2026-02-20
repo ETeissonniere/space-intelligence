@@ -67,6 +67,8 @@ async def get_satellite_positions(
             CelestialObject.name,
             CelestialObject.object_type,
             CelestialObject.norad_id,
+            CelestialObject.extra_data["state"].astext.label("country"),
+            CelestialObject.extra_data["launch_year"].astext.label("launch_year"),
             OrbitalElement.epoch,
             OrbitalElement.bstar,
             OrbitalElement.mean_motion,
@@ -93,30 +95,35 @@ async def get_satellite_positions(
             "unit": "km",
             "count": 0,
             "ids": [], "names": [], "types": [], "x": [], "y": [], "z": [],
+            "countries": [], "launch_years": [],
         }
 
     ids = []
     names = []
     types = []
+    countries = []
+    launch_years = []
     elements = []
     for row in rows:
-        (obj_id, name, obj_type, norad_id, epoch, bstar, mean_motion,
-         mean_motion_dot, eccentricity, inclination_deg,
-         longitude_asc_node_deg, arg_perihelion_deg, mean_anomaly_deg) = row
-        ids.append(obj_id)
-        names.append(name)
-        types.append(obj_type)
+        ids.append(row.id)
+        names.append(row.name)
+        types.append(row.object_type)
+        countries.append(row.country or "")
+        try:
+            launch_years.append(int(row.launch_year) if row.launch_year else 0)
+        except (ValueError, TypeError):
+            launch_years.append(0)
         elements.append({
-            "norad_id": norad_id,
-            "epoch": epoch,
-            "bstar": bstar,
-            "mean_motion": mean_motion,
-            "mean_motion_dot": mean_motion_dot,
-            "eccentricity": eccentricity,
-            "inclination_deg": inclination_deg,
-            "longitude_asc_node_deg": longitude_asc_node_deg,
-            "arg_perihelion_deg": arg_perihelion_deg,
-            "mean_anomaly_deg": mean_anomaly_deg,
+            "norad_id": row.norad_id,
+            "epoch": row.epoch,
+            "bstar": row.bstar,
+            "mean_motion": row.mean_motion,
+            "mean_motion_dot": row.mean_motion_dot,
+            "eccentricity": row.eccentricity,
+            "inclination_deg": row.inclination_deg,
+            "longitude_asc_node_deg": row.longitude_asc_node_deg,
+            "arg_perihelion_deg": row.arg_perihelion_deg,
+            "mean_anomaly_deg": row.mean_anomaly_deg,
         })
 
     positions = propagate_omm_batch(elements, time)
@@ -124,6 +131,8 @@ async def get_satellite_positions(
     valid_ids = []
     valid_names = []
     valid_types = []
+    valid_countries = []
+    valid_launch_years = []
     valid_x = []
     valid_y = []
     valid_z = []
@@ -132,6 +141,8 @@ async def get_satellite_positions(
             valid_ids.append(ids[i])
             valid_names.append(names[i])
             valid_types.append(types[i])
+            valid_countries.append(countries[i])
+            valid_launch_years.append(launch_years[i])
             valid_x.append(round(x, 3))
             valid_y.append(round(y, 3))
             valid_z.append(round(z, 3))
@@ -144,6 +155,8 @@ async def get_satellite_positions(
         "ids": valid_ids,
         "names": valid_names,
         "types": valid_types,
+        "countries": valid_countries,
+        "launch_years": valid_launch_years,
         "x": valid_x,
         "y": valid_y,
         "z": valid_z,

@@ -14,6 +14,8 @@ import Timeline from "./components/Timeline.jsx";
 import ObjectPanel from "./components/ObjectPanel.jsx";
 import HoverTooltip from "./components/HoverTooltip.jsx";
 import LoadingScreen from "./components/LoadingScreen.jsx";
+import ColorModeSelector from "./components/ColorModeSelector.jsx";
+import ColorLegend from "./components/ColorLegend.jsx";
 import "./App.css";
 
 export default function App() {
@@ -190,6 +192,14 @@ export default function App() {
     }
   }, [viewMode]);
 
+  // Apply color mode to scene
+  const { colorMode } = useStore();
+  useEffect(() => {
+    if (sceneRef.current) {
+      sceneRef.current.setColorMode(colorMode);
+    }
+  }, [colorMode]);
+
   // Animation loop
   useEffect(() => {
     let lastFrame = performance.now();
@@ -269,6 +279,8 @@ export default function App() {
       {loading && <LoadingScreen />}
       <canvas ref={canvasRef} className="scene-canvas" />
       <Toolbar />
+      <ColorModeSelector />
+      <ColorLegend />
       <Timeline />
       <HoverTooltip canvasRef={canvasRef} />
       {selectedObjectId && <ObjectPanel />}

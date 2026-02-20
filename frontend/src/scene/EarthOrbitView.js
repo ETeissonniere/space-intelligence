@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { EARTH_SCALE, SAT_TYPE_COLORS } from "./constants.js";
+import { EARTH_SCALE, SAT_TYPE_COLORS, ORBIT_CLASS_COLORS, AGE_COLORS, COUNTRY_COLORS } from "./constants.js";
 
 const EARTH_TEXTURE_URL = "https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Blue_Marble_2002.png/1280px-Blue_Marble_2002.png";
 
@@ -13,10 +13,18 @@ export class EarthOrbitView {
     this.satelliteNames = null;
     this.satelliteTypes = null;
 
+    // Filtered arrays (compacted to match draw buffer indices)
+    this._filteredIds = null;
+    this._filteredNames = null;
+    this._filteredTypes = null;
+
     // Highlight state
     this._highlightedIndex = -1;
     this._highlightSprite = null;
     this._filterSet = null; // Set of object IDs to show, or null for all
+    this._colorMode = "type";
+    this._dirty = true;
+    this._lastSatData = null;
 
     this._initEarth();
   }
@@ -140,6 +148,7 @@ export class EarthOrbitView {
 
   setFilter(idSet) {
     this._filterSet = idSet;
+    this._dirty = true;
   }
 
   highlightSatellite(index) {
@@ -161,11 +170,11 @@ export class EarthOrbitView {
   }
 
   highlightById(objectId) {
-    if (!this.satelliteIds || !objectId) {
+    if (!this._filteredIds || !objectId) {
       this.highlightSatellite(-1);
       return;
     }
-    const idx = this.satelliteIds.indexOf(objectId);
+    const idx = this._filteredIds.indexOf(objectId);
     this.highlightSatellite(idx);
   }
 
@@ -179,9 +188,14 @@ export class EarthOrbitView {
 
     if (!this.satellitePoints) {
       this._initSatellitePoints(satData);
+      this._dirty = true;
     }
 
-    this._updatePositions(satData);
+    if (this._dirty || satData !== this._lastSatData) {
+      this._lastSatData = satData;
+      this._dirty = false;
+      this._updatePositions(satData);
+    }
   }
 
   _initSatellitePoints(data) {
@@ -207,15 +221,28 @@ export class EarthOrbitView {
     this.group.add(this.satellitePoints);
   }
 
+  setColorMode(mode) {
+    if (mode !== this._colorMode) {
+      this._colorMode = mode;
+      this._dirty = true;
+    }
+  }
+
   _updatePositions(data) {
     const positions = this.satellitePoints.geometry.attributes.position.array;
     const colors = this.satellitePoints.geometry.attributes.color.array;
 
+    // Keep raw data for reference
     this.satelliteIds = data.ids;
     this.satelliteNames = data.names;
     this.satelliteTypes = data.types;
 
     const filterSet = this._filterSet;
+    const colorMode = this._colorMode || "type";
+    const currentYear = new Date().getFullYear();
+    const filteredIds = [];
+    const filteredNames = [];
+    const filteredTypes = [];
     let drawCount = 0;
 
     for (let i = 0; i < data.count; i++) {
@@ -233,13 +260,50 @@ export class EarthOrbitView {
       positions[drawCount * 3 + 1] = sy;
       positions[drawCount * 3 + 2] = sz;
 
-      const typeColor = SAT_TYPE_COLORS[data.types[i]] || SAT_TYPE_COLORS.unknown;
-      colors[drawCount * 3] = typeColor[0];
-      colors[drawCount * 3 + 1] = typeColor[1];
-      colors[drawCount * 3 + 2] = typeColor[2];
+      // Dynamic coloring based on color mode
+      let color;
+      switch (colorMode) {
+        case "orbit_class": {
+          const dist = Math.sqrt(data.x[i] ** 2 + data.y[i] ** 2 + data.z[i] ** 2);
+          const altKm = dist - 6371;
+          if (altKm < 2000) color = ORBIT_CLASS_COLORS.LEO;
+          else if (altKm < 35000) color = ORBIT_CLASS_COLORS.MEO;
+          else if (altKm < 36500) color = ORBIT_CLASS_COLORS.GEO;
+          else color = ORBIT_CLASS_COLORS.HEO;
+          break;
+        }
+        case "age": {
+          const year = data.launch_years ? data.launch_years[i] : 0;
+          if (!year) color = AGE_COLORS.unknown;
+          else if (currentYear - year < 2) color = AGE_COLORS.recent;
+          else if (currentYear - year < 10) color = AGE_COLORS.modern;
+          else if (currentYear - year < 30) color = AGE_COLORS.older;
+          else color = AGE_COLORS.legacy;
+          break;
+        }
+        case "country": {
+          const country = data.countries ? data.countries[i] : "";
+          if (!country) color = COUNTRY_COLORS.unknown;
+          else color = COUNTRY_COLORS[country] || COUNTRY_COLORS.other;
+          break;
+        }
+        default: // "type"
+          color = SAT_TYPE_COLORS[data.types[i]] || SAT_TYPE_COLORS.unknown;
+      }
 
+      colors[drawCount * 3] = color[0];
+      colors[drawCount * 3 + 1] = color[1];
+      colors[drawCount * 3 + 2] = color[2];
+
+      filteredIds.push(data.ids[i]);
+      filteredNames.push(data.names[i]);
+      filteredTypes.push(data.types[i]);
       drawCount++;
     }
+
+    this._filteredIds = filteredIds;
+    this._filteredNames = filteredNames;
+    this._filteredTypes = filteredTypes;
 
     this.satellitePoints.geometry.setDrawRange(0, drawCount);
     this.satellitePoints.geometry.attributes.position.needsUpdate = true;
@@ -259,10 +323,14 @@ export class EarthOrbitView {
   }
 
   getSatelliteIdAtIndex(index) {
-    return this.satelliteIds ? this.satelliteIds[index] : null;
+    return this._filteredIds ? this._filteredIds[index] : null;
   }
 
   getSatelliteNameAtIndex(index) {
-    return this.satelliteNames ? this.satelliteNames[index] : null;
+    return this._filteredNames ? this._filteredNames[index] : null;
+  }
+
+  getSatelliteTypeAtIndex(index) {
+    return this._filteredTypes ? this._filteredTypes[index] : null;
   }
 }

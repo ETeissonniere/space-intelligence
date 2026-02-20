@@ -134,6 +134,10 @@ export class SceneManager {
     this.earthView.setFilter(idSet);
   }
 
+  setColorMode(mode) {
+    this.earthView.setColorMode(mode);
+  }
+
   _createStarfield() {
     const count = 8000;
     const positions = new Float32Array(count * 3);
@@ -174,6 +178,8 @@ export class SceneManager {
       this._animateCamera(new THREE.Vector3(0, 3, SOLAR_SCALE.cameraDistance));
       this.controls.minDistance = 0.01;
       this.controls.maxDistance = 150;
+      this.starfield.material.opacity = 0.8;
+      this.starfield.material.size = 0.08;
     } else {
       this.solarView.hide();
       this.earthView.show();
@@ -182,6 +188,8 @@ export class SceneManager {
       this._animateCamera(new THREE.Vector3(0, 20, EARTH_SCALE.cameraDistance));
       this.controls.minDistance = 7;
       this.controls.maxDistance = 300;
+      this.starfield.material.opacity = 0.3;
+      this.starfield.material.size = 0.04;
     }
     this.camera.updateProjectionMatrix();
     this.picker.setView(mode, mode === "solar_system" ? this.solarView : this.earthView);

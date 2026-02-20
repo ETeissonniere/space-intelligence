@@ -66,3 +66,82 @@ export const SAT_TYPE_COLORS = {
   rocket_body: [0.85, 0.85, 0.2],
   unknown:     [0.5, 0.5, 0.5],
 };
+
+// Orbit class colors (altitude-based)
+export const ORBIT_CLASS_COLORS = {
+  LEO:     [0.2, 0.75, 0.95],
+  MEO:     [0.2, 0.85, 0.3],
+  GEO:     [0.95, 0.75, 0.2],
+  HEO:     [0.85, 0.3, 0.85],
+  unknown: [0.5, 0.5, 0.5],
+};
+
+// Age colors (by launch year)
+export const AGE_COLORS = {
+  recent:  [0.2, 0.85, 0.4],   // < 2 years
+  modern:  [0.3, 0.7, 0.9],    // 2-10 years
+  older:   [0.9, 0.7, 0.2],    // 10-30 years
+  legacy:  [0.85, 0.3, 0.2],   // > 30 years
+  unknown: [0.5, 0.5, 0.5],
+};
+
+// Country colors (top space-faring nations)
+export const COUNTRY_COLORS = {
+  US:      [0.2, 0.4, 0.95],
+  PRC:     [0.95, 0.2, 0.2],
+  CIS:     [0.85, 0.85, 0.2],
+  UK:      [0.2, 0.85, 0.5],
+  JPN:     [0.95, 0.6, 0.2],
+  ESA:     [0.5, 0.3, 0.9],
+  IND:     [0.95, 0.5, 0.1],
+  FR:      [0.3, 0.5, 0.95],
+  DE:      [0.7, 0.7, 0.3],
+  CA:      [0.85, 0.3, 0.4],
+  other:   [0.5, 0.5, 0.6],
+  unknown: [0.35, 0.35, 0.4],
+};
+
+// Color mode metadata for legend display
+export const COLOR_MODES = {
+  type: {
+    label: "Type",
+    entries: [
+      { key: "satellite", label: "Satellite", color: SAT_TYPE_COLORS.satellite },
+      { key: "debris", label: "Debris", color: SAT_TYPE_COLORS.debris },
+      { key: "rocket_body", label: "Rocket Body", color: SAT_TYPE_COLORS.rocket_body },
+      { key: "unknown", label: "Unknown", color: SAT_TYPE_COLORS.unknown },
+    ],
+  },
+  orbit_class: {
+    label: "Orbit",
+    entries: [
+      { key: "LEO", label: "LEO (<2,000 km)", color: ORBIT_CLASS_COLORS.LEO },
+      { key: "MEO", label: "MEO (2k-35k km)", color: ORBIT_CLASS_COLORS.MEO },
+      { key: "GEO", label: "GEO (~35,786 km)", color: ORBIT_CLASS_COLORS.GEO },
+      { key: "HEO", label: "HEO (>36,500 km)", color: ORBIT_CLASS_COLORS.HEO },
+    ],
+  },
+  age: {
+    label: "Age",
+    entries: [
+      { key: "recent", label: "< 2 years", color: AGE_COLORS.recent },
+      { key: "modern", label: "2-10 years", color: AGE_COLORS.modern },
+      { key: "older", label: "10-30 years", color: AGE_COLORS.older },
+      { key: "legacy", label: "> 30 years", color: AGE_COLORS.legacy },
+      { key: "unknown", label: "Unknown", color: AGE_COLORS.unknown },
+    ],
+  },
+  country: {
+    label: "Country",
+    entries: [
+      { key: "US", label: "USA", color: COUNTRY_COLORS.US },
+      { key: "PRC", label: "China", color: COUNTRY_COLORS.PRC },
+      { key: "CIS", label: "Russia/CIS", color: COUNTRY_COLORS.CIS },
+      { key: "UK", label: "UK", color: COUNTRY_COLORS.UK },
+      { key: "JPN", label: "Japan", color: COUNTRY_COLORS.JPN },
+      { key: "ESA", label: "ESA", color: COUNTRY_COLORS.ESA },
+      { key: "IND", label: "India", color: COUNTRY_COLORS.IND },
+      { key: "other", label: "Other", color: COUNTRY_COLORS.other },
+    ],
+  },
+};

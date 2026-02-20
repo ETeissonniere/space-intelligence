@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from src.database import get_db
 from src.models import CelestialObject, OrbitalElement
@@ -10,12 +9,18 @@ from src.schemas.objects import ObjectDetail, ObjectListResponse, ObjectSummary,
 router = APIRouter()
 
 
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @router.get("/objects", response_model=ObjectListResponse)
 async def list_objects(
     type: str | None = None,
     source: str | None = None,
     search: str | None = None,
     hazardous: bool | None = None,
+    owner: str | None = None,
+    country: str | None = None,
     limit: int = Query(default=100, le=10000),
     offset: int = 0,
     db: AsyncSession = Depends(get_db),
@@ -30,12 +35,20 @@ async def list_objects(
         q = q.where(CelestialObject.source == source)
         count_q = count_q.where(CelestialObject.source == source)
     if search:
-        pattern = f"%{search}%"
+        safe_search = _escape_like(search)
+        pattern = f"%{safe_search}%"
         q = q.where(CelestialObject.name.ilike(pattern))
         count_q = count_q.where(CelestialObject.name.ilike(pattern))
     if hazardous is not None:
         q = q.where(CelestialObject.is_potentially_hazardous == hazardous)
         count_q = count_q.where(CelestialObject.is_potentially_hazardous == hazardous)
+    if owner:
+        safe_owner = _escape_like(owner)
+        q = q.where(CelestialObject.extra_data["owner"].astext.ilike(f"%{safe_owner}%"))
+        count_q = count_q.where(CelestialObject.extra_data["owner"].astext.ilike(f"%{safe_owner}%"))
+    if country:
+        q = q.where(CelestialObject.extra_data["state"].astext == country)
+        count_q = count_q.where(CelestialObject.extra_data["state"].astext == country)
 
     total = (await db.execute(count_q)).scalar() or 0
 
@@ -43,10 +56,10 @@ async def list_objects(
         # Prioritize: exact match > prefix match > substring match
         relevance = case(
             (func.upper(CelestialObject.name) == search.upper(), 0),
-            (CelestialObject.name.ilike(f"{search}%"), 1),
-            (CelestialObject.name.ilike(f"{search} %"), 1),
-            (CelestialObject.name.ilike(f"% {search} %"), 2),
-            (CelestialObject.name.ilike(f"%({search})%"), 2),
+            (CelestialObject.name.ilike(f"{safe_search}%"), 1),
+            (CelestialObject.name.ilike(f"{safe_search} %"), 1),
+            (CelestialObject.name.ilike(f"% {safe_search} %"), 2),
+            (CelestialObject.name.ilike(f"%({safe_search})%"), 2),
             else_=3,
         )
         q = q.order_by(relevance, CelestialObject.name)
