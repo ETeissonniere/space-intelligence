@@ -89,9 +89,9 @@ export class SceneManager {
 
     // Highlight the hovered object in the view
     if (this.activeView === "solar_system") {
-      if (data && (data.type === "planet" || data.type === "star")) {
+      if (data && (data.type === "planet" || data.type === "star" || data.type === "moon")) {
         this.solarView.highlightPlanet(data.name);
-      } else if (data && data.type === "asteroid") {
+      } else if (data && (data.type === "asteroid" || data.type === "comet")) {
         this.solarView.highlightAsteroidById(data.id);
       } else {
         this.solarView.highlightPlanet(null);

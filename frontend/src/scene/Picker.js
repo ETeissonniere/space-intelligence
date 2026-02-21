@@ -88,7 +88,8 @@ export class Picker {
           if (!id) continue;
           if (filterSet && !filterSet.has(id)) continue;
           const name = this.currentView.getAsteroidNameAtIndex(index);
-          const data = { id, name, type: "asteroid" };
+          const objType = this.currentView.getAsteroidTypeAtIndex(index) || "asteroid";
+          const data = { id, name, type: objType };
           if (isClick) {
             this.onSelect(data);
           } else {

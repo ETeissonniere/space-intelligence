@@ -108,6 +108,9 @@ export const COUNTRY_COLORS = {
 
 // Solar system object type colors
 export const SOLAR_TYPE_COLORS = {
+  star:       [1.0, 0.87, 0.2],
+  planet:     [0.3, 0.55, 1.0],
+  moon:       [0.7, 0.7, 0.75],
   asteroid:   [0.6, 0.55, 0.4],
   comet:      [0.3, 0.8, 0.8],
   hazardous:  [1.0, 0.25, 0.15],
@@ -159,6 +162,9 @@ export const SOLAR_COLOR_MODES = {
   type: {
     label: "Type",
     entries: [
+      { key: "star", label: "Star", color: SOLAR_TYPE_COLORS.star },
+      { key: "planet", label: "Planet", color: SOLAR_TYPE_COLORS.planet },
+      { key: "moon", label: "Moon", color: SOLAR_TYPE_COLORS.moon },
       { key: "asteroid", label: "Asteroid", color: SOLAR_TYPE_COLORS.asteroid },
       { key: "hazardous", label: "Hazardous", color: SOLAR_TYPE_COLORS.hazardous },
       { key: "comet", label: "Comet", color: SOLAR_TYPE_COLORS.comet },

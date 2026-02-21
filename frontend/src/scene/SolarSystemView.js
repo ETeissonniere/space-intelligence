@@ -103,7 +103,8 @@ export class SolarSystemView {
         metalness: 0.1,
       });
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.userData = { name, type: "planet" };
+      const bodyType = MOON_ORBITS[name] ? "moon" : "planet";
+      mesh.userData = { name, type: bodyType };
       this.planetMeshes[name] = mesh;
       this.group.add(mesh);
 
@@ -540,6 +541,10 @@ export class SolarSystemView {
 
   getAsteroidNameAtIndex(index) {
     return this.asteroidData ? this.asteroidData.names[index] : null;
+  }
+
+  getAsteroidTypeAtIndex(index) {
+    return this.asteroidData && this.asteroidData.types ? this.asteroidData.types[index] : "asteroid";
   }
 }
 
