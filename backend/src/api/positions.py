@@ -133,6 +133,8 @@ async def get_satellite_positions(
     valid_types = []
     valid_countries = []
     valid_launch_years = []
+    valid_mean_motions = []
+    valid_inclinations = []
     valid_x = []
     valid_y = []
     valid_z = []
@@ -143,6 +145,8 @@ async def get_satellite_positions(
             valid_types.append(types[i])
             valid_countries.append(countries[i])
             valid_launch_years.append(launch_years[i])
+            valid_mean_motions.append(round(elements[i]["mean_motion"], 8))
+            valid_inclinations.append(round(elements[i]["inclination_deg"] or 0, 4))
             valid_x.append(round(x, 3))
             valid_y.append(round(y, 3))
             valid_z.append(round(z, 3))
@@ -157,6 +161,8 @@ async def get_satellite_positions(
         "types": valid_types,
         "countries": valid_countries,
         "launch_years": valid_launch_years,
+        "mean_motions": valid_mean_motions,
+        "inclinations": valid_inclinations,
         "x": valid_x,
         "y": valid_y,
         "z": valid_z,

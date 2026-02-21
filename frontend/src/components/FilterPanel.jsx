@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useStore } from "../store.js";
 import { getFilterOptions } from "../api/client.js";
+import { getStateName, getOwnerName } from "../data/orgNames.js";
+import SearchableSelect from "./SearchableSelect.jsx";
 
 export default function FilterPanel() {
   const { viewMode, filterOptions, setFilterOptions, activeFilters, setActiveFilters } =
@@ -23,7 +25,6 @@ export default function FilterPanel() {
 
   const updateFilter = (key, value) => {
     const next = { ...activeFilters, [key]: value || undefined };
-    // Remove undefined keys
     Object.keys(next).forEach((k) => {
       if (!next[k]) delete next[k];
     });
@@ -33,6 +34,10 @@ export default function FilterPanel() {
   const clearAll = () => {
     setActiveFilters({});
   };
+
+  const formatType = (v) => v.replace("_", " ");
+  const formatOwner = (v) => getOwnerName(v);
+  const formatCountry = (v) => getStateName(v);
 
   return (
     <div className="filter-panel-wrapper">
@@ -53,62 +58,45 @@ export default function FilterPanel() {
         <div className="filter-dropdown">
           <div className="filter-row">
             <label>Type</label>
-            <select
+            <SearchableSelect
               value={activeFilters.type || ""}
-              onChange={(e) => updateFilter("type", e.target.value)}
-            >
-              <option value="">All types</option>
-              {filterOptions?.types?.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.value.replace("_", " ")} ({t.count.toLocaleString()})
-                </option>
-              ))}
-            </select>
+              options={filterOptions?.types}
+              placeholder="All types"
+              onChange={(v) => updateFilter("type", v)}
+              formatLabel={formatType}
+            />
           </div>
 
           <div className="filter-row">
             <label>Source</label>
-            <select
+            <SearchableSelect
               value={activeFilters.source || ""}
-              onChange={(e) => updateFilter("source", e.target.value)}
-            >
-              <option value="">All sources</option>
-              {filterOptions?.sources?.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.value} ({s.count.toLocaleString()})
-                </option>
-              ))}
-            </select>
+              options={filterOptions?.sources}
+              placeholder="All sources"
+              onChange={(v) => updateFilter("source", v)}
+            />
           </div>
 
           <div className="filter-row">
             <label>Owner</label>
-            <select
+            <SearchableSelect
               value={activeFilters.owner || ""}
-              onChange={(e) => updateFilter("owner", e.target.value)}
-            >
-              <option value="">All owners</option>
-              {filterOptions?.owners?.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.value} ({o.count.toLocaleString()})
-                </option>
-              ))}
-            </select>
+              options={filterOptions?.owners}
+              placeholder="All owners"
+              onChange={(v) => updateFilter("owner", v)}
+              formatLabel={formatOwner}
+            />
           </div>
 
           <div className="filter-row">
             <label>Country</label>
-            <select
+            <SearchableSelect
               value={activeFilters.country || ""}
-              onChange={(e) => updateFilter("country", e.target.value)}
-            >
-              <option value="">All countries</option>
-              {filterOptions?.countries?.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.value} ({c.count.toLocaleString()})
-                </option>
-              ))}
-            </select>
+              options={filterOptions?.countries}
+              placeholder="All countries"
+              onChange={(v) => updateFilter("country", v)}
+              formatLabel={formatCountry}
+            />
           </div>
 
           <div className="filter-row">

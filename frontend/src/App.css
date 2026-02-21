@@ -725,21 +725,117 @@
   font-weight: 600;
 }
 
-.filter-row select {
+/* ============ Searchable Select ============ */
+.searchable-select {
+  position: relative;
+  width: 100%;
+}
+
+.searchable-select-trigger {
   width: 100%;
   padding: 7px 10px;
   background: rgba(10, 10, 25, 0.8);
   border: 1px solid rgba(100, 140, 255, 0.2);
   border-radius: 6px;
-  color: #bccdef;
+  color: #667799;
   font-size: 12px;
   outline: none;
   transition: border-color 0.2s;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  font-family: inherit;
 }
 
-.filter-row select:focus {
-  border-color: rgba(100, 140, 255, 0.5);
+.searchable-select-trigger.has-value {
+  color: #bccdef;
+}
+
+.searchable-select-trigger:hover {
+  border-color: rgba(100, 140, 255, 0.4);
+}
+
+.searchable-select-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.searchable-select-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 4px;
+  background: rgba(8, 10, 22, 0.98);
+  border: 1px solid rgba(100, 140, 255, 0.3);
+  border-radius: 8px;
+  overflow: hidden;
+  z-index: 50;
+  animation: fadeInScale 0.15s ease-out;
+}
+
+.searchable-select-search {
+  width: 100%;
+  padding: 8px 10px;
+  background: rgba(15, 18, 35, 0.9);
+  border: none;
+  border-bottom: 1px solid rgba(100, 140, 255, 0.15);
+  color: #bccdef;
+  font-size: 12px;
+  outline: none;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.searchable-select-search::placeholder {
+  color: #445566;
+}
+
+.searchable-select-options {
+  max-height: 200px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 140, 255, 0.2) transparent;
+}
+
+.searchable-select-option {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #99aabb;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background 0.1s;
+}
+
+.searchable-select-option:hover {
+  background: rgba(60, 100, 255, 0.15);
+  color: #bccdef;
+}
+
+.searchable-select-option.selected {
+  background: rgba(60, 100, 255, 0.2);
+  color: #88bbff;
+}
+
+.searchable-select-count {
+  font-size: 10px;
+  color: #556677;
+  flex-shrink: 0;
+}
+
+.searchable-select-empty {
+  padding: 12px 10px;
+  font-size: 12px;
+  color: #445566;
+  text-align: center;
 }
 
 .filter-checkbox-label {

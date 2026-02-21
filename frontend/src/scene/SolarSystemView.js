@@ -1,6 +1,19 @@
 import * as THREE from "three";
 import { SOLAR_SCALE, PLANET_CONFIG, DEG2RAD, GAUSS_K, J2000_JD, AU_KM, getCircleTexture } from "./constants.js";
 
+// J2000 mean orbital elements for planets (a in AU, angles in degrees, M0 at J2000)
+const PLANET_ORBITS = {
+  Mercury:  { a: 0.387, e: 0.2056, i: 7.00,  omega: 29.12, Omega: 48.33,  M0: 174.80, n: 4.09233445 },
+  Venus:    { a: 0.723, e: 0.0068, i: 3.39,  omega: 55.19, Omega: 76.68,  M0: 50.42,  n: 1.60213049 },
+  Earth:    { a: 1.000, e: 0.0167, i: 0.00,  omega: 114.21, Omega: -11.26, M0: 357.52, n: 0.98560028 },
+  Mars:     { a: 1.524, e: 0.0934, i: 1.85,  omega: 286.50, Omega: 49.56,  M0: 19.37,  n: 0.52402068 },
+  Jupiter:  { a: 5.203, e: 0.0489, i: 1.30,  omega: 275.07, Omega: 100.46, M0: 20.02,  n: 0.08308529 },
+  Saturn:   { a: 9.537, e: 0.0565, i: 2.49,  omega: 336.01, Omega: 113.66, M0: 317.02, n: 0.03349791 },
+  Uranus:   { a: 19.19, e: 0.0463, i: 0.77,  omega: 96.54,  Omega: 74.01,  M0: 141.05, n: 0.01176904 },
+  Neptune:  { a: 30.07, e: 0.0095, i: 1.77,  omega: 265.65, Omega: 131.78, M0: 256.23, n: 0.00601190 },
+  Pluto:    { a: 39.48, e: 0.2488, i: 17.16, omega: 113.76, Omega: 110.30, M0: 14.53,  n: 0.00397422 },
+};
+
 export class SolarSystemView {
   constructor(scene) {
     this.group = new THREE.Group();
@@ -353,7 +366,12 @@ export class SolarSystemView {
   }
 
   update(time, planetData, asteroidElements) {
-    this.updatePlanetPositions(planetData);
+    // Use client-side Keplerian propagation for planets if we have time
+    if (time) {
+      this._propagatePlanets(time);
+    } else {
+      this.updatePlanetPositions(planetData);
+    }
 
     if (asteroidElements && !this.asteroidData) {
       this._initAsteroids(asteroidElements);
@@ -361,6 +379,66 @@ export class SolarSystemView {
 
     if (this.asteroidData && time) {
       this._propagateAsteroids(time);
+    }
+  }
+
+  _propagatePlanets(time) {
+    const T = dateToJD(time);
+
+    for (const [name, orb] of Object.entries(PLANET_ORBITS)) {
+      const mesh = this.planetMeshes[name];
+      if (!mesh) continue;
+
+      // Days since J2000
+      const dt = T - J2000_JD;
+
+      // Mean anomaly (degrees -> radians)
+      let M = ((orb.M0 + orb.n * dt) % 360) * DEG2RAD;
+      if (M < 0) M += Math.PI * 2;
+
+      // Solve Kepler equation (Newton-Raphson)
+      let E = M;
+      for (let iter = 0; iter < 10; iter++) {
+        const dE = (E - orb.e * Math.sin(E) - M) / (1 - orb.e * Math.cos(E));
+        E -= dE;
+        if (Math.abs(dE) < 1e-8) break;
+      }
+
+      // True anomaly
+      const nu = 2 * Math.atan2(
+        Math.sqrt(1 + orb.e) * Math.sin(E / 2),
+        Math.sqrt(1 - orb.e) * Math.cos(E / 2)
+      );
+
+      // Distance from Sun
+      const r = orb.a * (1 - orb.e * Math.cos(E));
+
+      // Position in orbital plane
+      const xOrb = r * Math.cos(nu);
+      const yOrb = r * Math.sin(nu);
+
+      // Rotate to heliocentric ecliptic
+      const cosO = Math.cos(orb.Omega * DEG2RAD);
+      const sinO = Math.sin(orb.Omega * DEG2RAD);
+      const cosI = Math.cos(orb.i * DEG2RAD);
+      const sinI = Math.sin(orb.i * DEG2RAD);
+      const cosW = Math.cos(orb.omega * DEG2RAD);
+      const sinW = Math.sin(orb.omega * DEG2RAD);
+
+      const x = (cosO * cosW - sinO * sinW * cosI) * xOrb +
+                (-cosO * sinW - sinO * cosW * cosI) * yOrb;
+      const y = (sinO * cosW + cosO * sinW * cosI) * xOrb +
+                (-sinO * sinW + cosO * cosW * cosI) * yOrb;
+      const z = (sinW * sinI) * xOrb + (cosW * sinI) * yOrb;
+
+      // x,y are ecliptic plane, z is ecliptic normal
+      // Scene: x=ecliptic x, y=ecliptic z (up), z=-ecliptic y
+      mesh.position.set(x, z, -y);
+    }
+
+    // Sun stays at origin, Moon orbits handled separately if needed
+    if (this.planetMeshes.Sun) {
+      this.planetMeshes.Sun.position.set(0, 0, 0);
     }
   }
 

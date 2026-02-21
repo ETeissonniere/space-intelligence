@@ -98,20 +98,7 @@ export class Picker {
   _pickEarthOrbit(isClick) {
     if (!this.currentView) return;
 
-    // Check Earth mesh
-    const earthMesh = this.currentView.getEarthMesh();
-    const earthHits = this.raycaster.intersectObject(earthMesh, false);
-    if (earthHits.length > 0) {
-      const data = { name: "Earth", type: "planet", id: null, lookupByName: true };
-      if (isClick) {
-        this.onSelect(data);
-      } else {
-        this._emitHover(data);
-      }
-      return;
-    }
-
-    // Check satellite points
+    // Check satellite points (Earth is not selectable in this view)
     const points = this.currentView.satellitePoints;
     if (!points) {
       if (!isClick) this._emitHover(null);

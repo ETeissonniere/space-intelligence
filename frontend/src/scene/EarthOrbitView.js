@@ -25,6 +25,8 @@ export class EarthOrbitView {
     this._colorMode = "type";
     this._dirty = true;
     this._lastSatData = null;
+    this._referenceTime = null; // epoch time when positions were fetched
+    this._lastTime = null; // last update time for incremental rotation
 
     this._initEarth();
   }
@@ -181,9 +183,10 @@ export class EarthOrbitView {
   update(time, satData) {
     if (!satData || satData.count === 0) return;
 
-    // Rotate Earth slowly
-    if (this.earthMesh) {
-      this.earthMesh.rotation.y += 0.0003;
+    // Rotate Earth based on sidereal day (23h 56m 4s = 86164s)
+    if (this.earthMesh && time) {
+      const hours = time.getUTCHours() + time.getUTCMinutes() / 60 + time.getUTCSeconds() / 3600;
+      this.earthMesh.rotation.y = (hours / 24) * Math.PI * 2;
     }
 
     if (!this.satellitePoints) {
@@ -194,7 +197,14 @@ export class EarthOrbitView {
     if (this._dirty || satData !== this._lastSatData) {
       this._lastSatData = satData;
       this._dirty = false;
+      this._referenceTime = satData.time ? new Date(satData.time) : new Date();
+      this._lastTime = null;
       this._updatePositions(satData);
+    }
+
+    // Propagate satellite positions forward from reference epoch
+    if (time && this._referenceTime && this.satellitePoints && satData.mean_motions) {
+      this._propagatePositions(time, satData);
     }
   }
 
@@ -310,6 +320,65 @@ export class EarthOrbitView {
     this.satellitePoints.geometry.setDrawRange(0, drawCount);
     this.satellitePoints.geometry.attributes.position.needsUpdate = true;
     this.satellitePoints.geometry.attributes.color.needsUpdate = true;
+  }
+
+  _propagatePositions(time, data) {
+    // Approximate satellite motion by rotating each position vector
+    // around its orbital plane normal based on mean_motion (rev/day)
+    const dtDays = (time.getTime() - this._referenceTime.getTime()) / 86400000;
+    if (Math.abs(dtDays) < 0.00001) return; // no meaningful change
+
+    const positions = this.satellitePoints.geometry.attributes.position.array;
+    const drawCount = this.satellitePoints.geometry.drawRange.count;
+    const TWO_PI = Math.PI * 2;
+    const distFactor = EARTH_SCALE.distanceFactor;
+
+    // For each visible satellite, rotate its reference position
+    // We use the filteredIds to map back to original indices
+    const filterSet = this._filterSet;
+    let drawIdx = 0;
+
+    for (let i = 0; i < data.count && drawIdx < drawCount; i++) {
+      if (filterSet && !filterSet.has(data.ids[i])) continue;
+
+      const mm = data.mean_motions[i]; // rev/day
+      if (!mm || mm <= 0) { drawIdx++; continue; }
+
+      // Original ECI position (km)
+      const ox = data.x[i];
+      const oy = data.y[i];
+      const oz = data.z[i];
+
+      // Angle to rotate (radians) = mean_motion * dt * 2π
+      const angle = mm * dtDays * TWO_PI;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+
+      // Rotate in the ECI x-y plane (approximate for near-circular orbits)
+      // For inclined orbits, the actual rotation is around the angular momentum vector,
+      // but rotating in the orbital plane gives a reasonable visual approximation
+      const rx = ox * cosA - oy * sinA;
+      const ry = ox * sinA + oy * cosA;
+      const rz = oz; // z-component stays same for this approximation
+
+      // Convert to scene coords (ECI -> Three.js)
+      positions[drawIdx * 3]     = rx * distFactor;
+      positions[drawIdx * 3 + 1] = rz * distFactor;  // ECI z -> scene y
+      positions[drawIdx * 3 + 2] = -ry * distFactor;  // ECI y -> scene -z
+
+      drawIdx++;
+    }
+
+    this.satellitePoints.geometry.attributes.position.needsUpdate = true;
+
+    // Update highlight position if active
+    if (this._highlightedIndex >= 0) {
+      const idx = this._highlightedIndex;
+      const x = positions[idx * 3];
+      const y = positions[idx * 3 + 1];
+      const z = positions[idx * 3 + 2];
+      this._highlightSprite.position.set(x, y, z);
+    }
   }
 
   show() {

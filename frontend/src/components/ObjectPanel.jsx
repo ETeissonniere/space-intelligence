@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useStore } from "../store.js";
 import { getObject } from "../api/client.js";
+import { getStateName, getOwnerName } from "../data/orgNames.js";
 
 const TABS = ["Overview", "Orbit", "Details"];
 
@@ -136,9 +137,9 @@ export default function ObjectPanel() {
             {(meta.owner || meta.manufacturer || meta.state || meta.country) && (
               <div className="object-panel-section">
                 <h3>Metadata</h3>
-                {meta.owner && <Row label="Owner" value={meta.owner} />}
-                {meta.state && <Row label="State" value={meta.state} />}
-                {meta.manufacturer && <Row label="Manufacturer" value={meta.manufacturer} />}
+                {meta.owner && <Row label="Owner" value={getOwnerName(meta.owner)} />}
+                {meta.state && <Row label="Country" value={getStateName(meta.state)} />}
+                {meta.manufacturer && <Row label="Manufacturer" value={getOwnerName(meta.manufacturer)} />}
                 {meta.bus && <Row label="Bus" value={meta.bus} />}
                 {meta.shape && <Row label="Shape" value={meta.shape} />}
                 {meta.length_m && <Row label="Length" value={`${meta.length_m} m`} />}
