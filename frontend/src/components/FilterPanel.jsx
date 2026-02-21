@@ -3,17 +3,20 @@ import { useStore } from "../store.js";
 import { getFilterOptions } from "../api/client.js";
 
 export default function FilterPanel() {
-  const { filterOptions, setFilterOptions, activeFilters, setActiveFilters } =
+  const { viewMode, filterOptions, setFilterOptions, activeFilters, setActiveFilters } =
     useStore();
   const [open, setOpen] = useState(false);
+  const lastViewRef = React.useRef(null);
 
   useEffect(() => {
-    if (!filterOptions) {
-      getFilterOptions()
+    const viewParam = viewMode === "earth_orbit" ? "earth" : "all";
+    if (!filterOptions || lastViewRef.current !== viewParam) {
+      lastViewRef.current = viewParam;
+      getFilterOptions(viewParam)
         .then(setFilterOptions)
         .catch((e) => console.warn("Failed to load filters:", e));
     }
-  }, []);
+  }, [viewMode]);
 
   const hasFilters = Object.values(activeFilters).some((v) => v);
   const filterCount = Object.values(activeFilters).filter((v) => v).length;

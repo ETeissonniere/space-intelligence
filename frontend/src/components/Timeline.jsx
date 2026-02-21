@@ -23,17 +23,32 @@ export default function Timeline() {
 
   return (
     <div className="timeline">
-      <button onClick={togglePlay}>{isPlaying ? "Pause" : "Play"}</button>
+      <button className="timeline-play-btn" onClick={togglePlay} title="Space">
+        {isPlaying ? (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="5" y="4" width="5" height="16" rx="1" />
+            <rect x="14" y="4" width="5" height="16" rx="1" />
+          </svg>
+        ) : (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6,4 20,12 6,20" />
+          </svg>
+        )}
+      </button>
 
-      {SPEEDS.map((s) => (
-        <button
-          key={s}
-          className={playSpeed === s ? "active" : ""}
-          onClick={() => setPlaySpeed(s)}
-        >
-          {s}x
-        </button>
-      ))}
+      <div className="timeline-speed-group">
+        {SPEEDS.map((s) => (
+          <button
+            key={s}
+            className={playSpeed === s ? "active" : ""}
+            onClick={() => setPlaySpeed(s)}
+          >
+            {s}x
+          </button>
+        ))}
+      </div>
+
+      <div className="timeline-separator" />
 
       <span className="timeline-date">{formatDate(currentTime)}</span>
 
@@ -43,7 +58,7 @@ export default function Timeline() {
         onChange={handleDateChange}
       />
 
-      <button onClick={handleNow}>Now</button>
+      <button className="timeline-now-btn" onClick={handleNow}>Now</button>
     </div>
   );
 }

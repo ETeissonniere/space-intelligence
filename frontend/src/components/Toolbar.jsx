@@ -3,6 +3,8 @@ import { useStore } from "../store.js";
 import { searchObjects } from "../api/client.js";
 import FilterPanel from "./FilterPanel.jsx";
 
+const isMac = navigator.platform.toUpperCase().indexOf("MAC") >= 0;
+
 export default function Toolbar() {
   const { viewMode, setViewMode, stats, selectObject, setSearchFilterIds, activeFilters } =
     useStore();
@@ -69,7 +71,9 @@ export default function Toolbar() {
     if (!hasFilters) setSearchFilterIds(null);
   };
 
+  const { searchFilterIds } = useStore();
   const totalStr = stats ? stats.total_objects.toLocaleString() : "...";
+  const filteredCount = searchFilterIds ? searchFilterIds.length : null;
 
   return (
     <div className="toolbar">
@@ -92,7 +96,7 @@ export default function Toolbar() {
         <input
           className="search-input"
           type="text"
-          placeholder="Search objects (ISS, Mars, Hubble...)"
+          placeholder={`Search (${isMac ? "\u2318" : "Ctrl"}+K)`}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => results.length > 0 && setShowResults(true)}
@@ -124,8 +128,17 @@ export default function Toolbar() {
       <FilterPanel />
 
       <div className="stats-badge">
-        <span className="stats-count">{totalStr}</span>
-        <span className="stats-label"> objects tracked</span>
+        {filteredCount !== null ? (
+          <>
+            <span className="stats-count">{filteredCount.toLocaleString()}</span>
+            <span className="stats-label"> of {totalStr} shown</span>
+          </>
+        ) : (
+          <>
+            <span className="stats-count">{totalStr}</span>
+            <span className="stats-label"> objects tracked</span>
+          </>
+        )}
       </div>
     </div>
   );

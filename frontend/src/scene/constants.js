@@ -1,3 +1,5 @@
+import * as THREE from "three";
+
 // 1 AU in km
 export const AU_KM = 149_597_870.7;
 
@@ -85,18 +87,21 @@ export const AGE_COLORS = {
   unknown: [0.5, 0.5, 0.5],
 };
 
-// Country colors (top space-faring nations)
+// Country colors (JSR state codes from GCAT)
 export const COUNTRY_COLORS = {
-  US:      [0.2, 0.4, 0.95],
-  PRC:     [0.95, 0.2, 0.2],
-  CIS:     [0.85, 0.85, 0.2],
-  UK:      [0.2, 0.85, 0.5],
-  JPN:     [0.95, 0.6, 0.2],
-  ESA:     [0.5, 0.3, 0.9],
-  IND:     [0.95, 0.5, 0.1],
-  FR:      [0.3, 0.5, 0.95],
-  DE:      [0.7, 0.7, 0.3],
-  CA:      [0.85, 0.3, 0.4],
+  US:      [0.2, 0.4, 0.95],   // United States
+  CN:      [0.95, 0.2, 0.2],   // China
+  RU:      [0.85, 0.85, 0.2],  // Russia
+  SU:      [0.85, 0.85, 0.2],  // Soviet Union (same as Russia)
+  UK:      [0.2, 0.85, 0.5],   // United Kingdom
+  J:       [0.95, 0.6, 0.2],   // Japan
+  F:       [0.3, 0.5, 0.95],   // France
+  IN:      [0.95, 0.5, 0.1],   // India
+  D:       [0.7, 0.7, 0.3],    // Germany
+  CA:      [0.85, 0.3, 0.4],   // Canada
+  KR:      [0.4, 0.8, 0.7],    // South Korea
+  I:       [0.3, 0.7, 0.5],    // Italy
+  "I-EU":  [0.5, 0.3, 0.9],    // ESA
   other:   [0.5, 0.5, 0.6],
   unknown: [0.35, 0.35, 0.4],
 };
@@ -135,13 +140,32 @@ export const COLOR_MODES = {
     label: "Country",
     entries: [
       { key: "US", label: "USA", color: COUNTRY_COLORS.US },
-      { key: "PRC", label: "China", color: COUNTRY_COLORS.PRC },
-      { key: "CIS", label: "Russia/CIS", color: COUNTRY_COLORS.CIS },
+      { key: "CN", label: "China", color: COUNTRY_COLORS.CN },
+      { key: "RU", label: "Russia", color: COUNTRY_COLORS.RU },
       { key: "UK", label: "UK", color: COUNTRY_COLORS.UK },
-      { key: "JPN", label: "Japan", color: COUNTRY_COLORS.JPN },
-      { key: "ESA", label: "ESA", color: COUNTRY_COLORS.ESA },
-      { key: "IND", label: "India", color: COUNTRY_COLORS.IND },
+      { key: "J", label: "Japan", color: COUNTRY_COLORS.J },
+      { key: "F", label: "France", color: COUNTRY_COLORS.F },
+      { key: "IN", label: "India", color: COUNTRY_COLORS.IN },
       { key: "other", label: "Other", color: COUNTRY_COLORS.other },
     ],
   },
 };
+
+// Shared circle point texture (renders points as circles instead of squares)
+let _circleTexture = null;
+export function getCircleTexture() {
+  if (_circleTexture) return _circleTexture;
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const center = size / 2;
+  const radius = size / 2 - 2;
+  ctx.beginPath();
+  ctx.arc(center, center, radius, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  _circleTexture = new THREE.CanvasTexture(canvas);
+  return _circleTexture;
+}

@@ -2,7 +2,7 @@ import logging
 from datetime import datetime, timezone
 
 import httpx
-from sqlalchemy import select, update
+from sqlalchemy import select, update, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -117,7 +117,8 @@ async def ingest(db: AsyncSession):
                     set_={
                         "name": name,
                         "object_type": obj_type_resolved,
-                        "metadata": meta_dict,
+                        # Merge CelesTrak metadata into existing (preserves JSR enrichment)
+                        "metadata": text("COALESCE(celestial_objects.metadata, '{}'::jsonb) || EXCLUDED.metadata::jsonb"),
                         "updated_at": datetime.now(timezone.utc),
                     },
                 )

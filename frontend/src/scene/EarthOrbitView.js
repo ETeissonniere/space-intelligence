@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { EARTH_SCALE, SAT_TYPE_COLORS, ORBIT_CLASS_COLORS, AGE_COLORS, COUNTRY_COLORS } from "./constants.js";
+import { EARTH_SCALE, SAT_TYPE_COLORS, ORBIT_CLASS_COLORS, AGE_COLORS, COUNTRY_COLORS, getCircleTexture } from "./constants.js";
 
 const EARTH_TEXTURE_URL = "https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Blue_Marble_2002.png/1280px-Blue_Marble_2002.png";
 
@@ -211,9 +211,11 @@ export class EarthOrbitView {
 
     const mat = new THREE.PointsMaterial({
       size: 0.15,
+      map: getCircleTexture(),
       vertexColors: true,
       sizeAttenuation: true,
       transparent: true,
+      alphaTest: 0.5,
       opacity: 0.85,
     });
 

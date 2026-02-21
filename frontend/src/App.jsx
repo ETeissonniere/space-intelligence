@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useCallback } from "react";
 import { useStore } from "./store.js";
 import {
   getStats,
@@ -16,6 +16,7 @@ import HoverTooltip from "./components/HoverTooltip.jsx";
 import LoadingScreen from "./components/LoadingScreen.jsx";
 import ColorModeSelector from "./components/ColorModeSelector.jsx";
 import ColorLegend from "./components/ColorLegend.jsx";
+import KeyboardShortcuts from "./components/KeyboardShortcuts.jsx";
 import "./App.css";
 
 export default function App() {
@@ -26,13 +27,7 @@ export default function App() {
 
   const {
     viewMode,
-    currentTime,
-    isPlaying,
-    playSpeed,
     loading,
-    planetPositions,
-    satellitePositions,
-    asteroidElements,
     selectedObjectId,
     searchFilterIds,
     setPlanetPositions,
@@ -40,7 +35,6 @@ export default function App() {
     setAsteroidElements,
     setStats,
     setLoading,
-    setCurrentTime,
     selectObject,
     setHover,
     clearHover,
@@ -52,7 +46,6 @@ export default function App() {
     if (!canvasRef.current) return;
     const scene = new SceneManager(
       canvasRef.current,
-      // onClick handler
       async (objectData) => {
         if (objectData && objectData.id) {
           selectObject(objectData.id);
@@ -67,7 +60,6 @@ export default function App() {
           }
         }
       },
-      // onHover handler
       (hoverData) => {
         if (hoverData) {
           setHover(hoverData.id || null, hoverData.name || null, hoverData.type || null);
@@ -122,7 +114,6 @@ export default function App() {
       return;
     }
 
-    // Get object type from detail once fetched
     const fetchTrajectory = async () => {
       try {
         const data = await getObjectTrajectory(selectedObjectId);
@@ -200,7 +191,7 @@ export default function App() {
     }
   }, [colorMode]);
 
-  // Animation loop
+  // Animation loop - use refs to avoid re-creating rAF on every state change
   useEffect(() => {
     let lastFrame = performance.now();
 
@@ -208,17 +199,20 @@ export default function App() {
       const dtReal = (now - lastFrame) / 1000;
       lastFrame = now;
 
-      if (isPlaying) {
-        const dtSim = dtReal * playSpeed;
-        const newTime = new Date(currentTime.getTime() + dtSim * 1000);
-        setCurrentTime(newTime);
+      // Read current state from store directly (no dependency array issues)
+      const state = useStore.getState();
+
+      if (state.isPlaying) {
+        const dtSim = dtReal * state.playSpeed;
+        const newTime = new Date(state.currentTime.getTime() + dtSim * 1000);
+        state.setCurrentTime(newTime);
       }
 
       if (sceneRef.current) {
-        sceneRef.current.update(currentTime, {
-          planetPositions,
-          satellitePositions,
-          asteroidElements,
+        sceneRef.current.update(state.currentTime, {
+          planetPositions: state.planetPositions,
+          satellitePositions: state.satellitePositions,
+          asteroidElements: state.asteroidElements,
         });
       }
 
@@ -229,12 +223,21 @@ export default function App() {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [isPlaying, playSpeed, currentTime, planetPositions, satellitePositions, asteroidElements]);
+  }, []); // Empty deps - loop runs forever, reads state via getState()
 
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.target.tagName === "INPUT") return; // don't capture when typing in search
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+
+      // Cmd+K / Ctrl+K = focus search
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        const searchInput = document.querySelector(".search-input");
+        if (searchInput) searchInput.focus();
+        return;
+      }
+
       if (e.key === "Escape") {
         useStore.getState().clearSelection();
         useStore.getState().clearHover();
@@ -245,24 +248,27 @@ export default function App() {
         useStore.getState().setViewMode("solar_system");
       } else if (e.key === "2") {
         useStore.getState().setViewMode("earth_orbit");
+      } else if (e.key === "?") {
+        useStore.getState().toggleShortcutsVisible();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Periodic data refetch
+  // Periodic data refetch - use interval that reads current state
   useEffect(() => {
     const interval = setInterval(async () => {
       const now = Date.now();
+      const state = useStore.getState();
       try {
         if (now - lastFetchRef.current.planets > 300_000) {
-          const planets = await getPlanetPositions(currentTime);
+          const planets = await getPlanetPositions(state.currentTime);
           setPlanetPositions(planets);
           lastFetchRef.current.planets = now;
         }
         if (now - lastFetchRef.current.satellites > 60_000) {
-          const sats = await getSatellitePositions(currentTime);
+          const sats = await getSatellitePositions(state.currentTime);
           setSatellitePositions(sats);
           lastFetchRef.current.satellites = now;
         }
@@ -272,7 +278,7 @@ export default function App() {
     }, 30_000);
 
     return () => clearInterval(interval);
-  }, [currentTime]);
+  }, []);
 
   return (
     <div className="app">
@@ -283,6 +289,7 @@ export default function App() {
       <ColorLegend />
       <Timeline />
       <HoverTooltip canvasRef={canvasRef} />
+      <KeyboardShortcuts />
       {selectedObjectId && <ObjectPanel />}
     </div>
   );

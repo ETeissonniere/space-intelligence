@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { SOLAR_SCALE, PLANET_CONFIG, DEG2RAD, GAUSS_K, J2000_JD, AU_KM } from "./constants.js";
+import { SOLAR_SCALE, PLANET_CONFIG, DEG2RAD, GAUSS_K, J2000_JD, AU_KM, getCircleTexture } from "./constants.js";
 
 export class SolarSystemView {
   constructor(scene) {
@@ -20,6 +20,7 @@ export class SolarSystemView {
     this._filterSet = null;
 
     this._initPlanets();
+    this._createOrbitRings();
     this._createHighlightSprite();
   }
 
@@ -89,6 +90,41 @@ export class SolarSystemView {
     }
   }
 
+  _createOrbitRings() {
+    // Semi-major axes in AU for main planets
+    const orbits = [
+      { name: "Mercury", a: 0.387, color: 0x666666 },
+      { name: "Venus",   a: 0.723, color: 0x777755 },
+      { name: "Earth",   a: 1.000, color: 0x335588 },
+      { name: "Mars",    a: 1.524, color: 0x664433 },
+      { name: "Jupiter", a: 5.203, color: 0x665544 },
+      { name: "Saturn",  a: 9.537, color: 0x666655 },
+      { name: "Uranus",  a: 19.19, color: 0x446666 },
+      { name: "Neptune", a: 30.07, color: 0x334466 },
+    ];
+
+    for (const orbit of orbits) {
+      const segments = 128;
+      const points = [];
+      for (let i = 0; i <= segments; i++) {
+        const angle = (i / segments) * Math.PI * 2;
+        points.push(new THREE.Vector3(
+          Math.cos(angle) * orbit.a,
+          0,
+          Math.sin(angle) * orbit.a
+        ));
+      }
+      const geo = new THREE.BufferGeometry().setFromPoints(points);
+      const mat = new THREE.LineBasicMaterial({
+        color: orbit.color,
+        transparent: true,
+        opacity: 0.2,
+      });
+      const line = new THREE.Line(geo, mat);
+      this.group.add(line);
+    }
+  }
+
   _createLabelSprite(text, color) {
     const canvas = document.createElement("canvas");
     canvas.width = 256;
@@ -146,7 +182,7 @@ export class SolarSystemView {
       depthTest: false,
     });
     this._highlightSprite = new THREE.Sprite(mat);
-    this._highlightSprite.scale.set(0.06, 0.06, 1);
+    this._highlightSprite.scale.set(0.15, 0.15, 1);
     this._highlightSprite.visible = false;
     this.group.add(this._highlightSprite);
   }
@@ -184,7 +220,7 @@ export class SolarSystemView {
         positions[idx * 3 + 1],
         positions[idx * 3 + 2]
       );
-      this._highlightSprite.scale.set(0.03, 0.03, 1);
+      this._highlightSprite.scale.set(0.12, 0.12, 1);
       this._highlightSprite.visible = true;
       this._highlightedName = "asteroid_" + objectId;
     }
@@ -227,8 +263,10 @@ export class SolarSystemView {
 
     const mat = new THREE.PointsMaterial({
       size: 0.008,
+      map: getCircleTexture(),
       vertexColors: true,
       transparent: true,
+      alphaTest: 0.5,
       opacity: 0.5,
       sizeAttenuation: true,
     });

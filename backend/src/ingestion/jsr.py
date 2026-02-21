@@ -129,6 +129,16 @@ async def ingest(db: AsyncSession):
             if dry_mass:
                 enrichment["dry_mass_kg"] = dry_mass
 
+            # Extract launch year from LDate (format: "1957 Oct  4")
+            ldate = rec.get("LDate", "").strip()
+            if ldate:
+                try:
+                    launch_year = int(ldate[:4])
+                    if 1957 <= launch_year <= 2100:
+                        enrichment["launch_year"] = str(launch_year)
+                except (ValueError, IndexError):
+                    pass
+
             if rec.get("Name"):
                 enrichment["jsr_name"] = rec["Name"].strip()
             if rec.get("PLName"):

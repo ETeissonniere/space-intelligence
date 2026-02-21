@@ -3,7 +3,7 @@ import { create } from "zustand";
 export const useStore = create((set) => ({
   // View
   viewMode: "solar_system", // 'solar_system' | 'earth_orbit'
-  setViewMode: (mode) => set({ viewMode: mode }),
+  setViewMode: (mode) => set({ viewMode: mode, filterOptions: null }),
 
   // Timeline
   currentTime: new Date(),
@@ -60,7 +60,9 @@ export const useStore = create((set) => ({
   setAsteroidElements: (d) => set({ asteroidElements: d }),
   setStats: (d) => set({ stats: d }),
 
-  // Loading
+  // UI
   loading: true,
   setLoading: (v) => set({ loading: v }),
+  shortcutsVisible: false,
+  toggleShortcutsVisible: () => set((s) => ({ shortcutsVisible: !s.shortcutsVisible })),
 }));
