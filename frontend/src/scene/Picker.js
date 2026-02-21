@@ -23,7 +23,7 @@ export class Picker {
     if (mode === "earth_orbit") {
       this.raycaster.params.Points.threshold = 0.5;
     } else {
-      this.raycaster.params.Points.threshold = 0.5;
+      this.raycaster.params.Points.threshold = 0.08;
     }
   }
 
@@ -77,6 +77,8 @@ export class Picker {
     if (asteroidPoints) {
       const pointHits = this.raycaster.intersectObject(asteroidPoints, false);
       if (pointHits.length > 0) {
+        // Sort by distance to ray (closest to cursor), not distance to camera
+        pointHits.sort((a, b) => (a.distanceToRay || 0) - (b.distanceToRay || 0));
         const index = pointHits[0].index;
         const id = this.currentView.getAsteroidIdAtIndex(index);
         const name = this.currentView.getAsteroidNameAtIndex(index);
