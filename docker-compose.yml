@@ -27,6 +27,7 @@ services:
       retries: 5
 
   backend:
+    image: ghcr.io/eteissonniere/space-intelligence/backend:master
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -48,6 +49,7 @@ services:
     command: uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 --reload
 
   worker:
+    image: ghcr.io/eteissonniere/space-intelligence/worker:master
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -67,11 +69,12 @@ services:
     command: uv run python -m src.ingestion.worker
 
   frontend:
+    image: ghcr.io/eteissonniere/space-intelligence/frontend:master
     build:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "5173:5173"
+      - "5173:80"
     volumes:
       - ./frontend/src:/app/src
       - ./frontend/public:/app/public
