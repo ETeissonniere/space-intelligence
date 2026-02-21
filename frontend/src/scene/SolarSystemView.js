@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { SOLAR_SCALE, PLANET_CONFIG, DEG2RAD, GAUSS_K, J2000_JD, AU_KM, getCircleTexture } from "./constants.js";
+import { SOLAR_SCALE, PLANET_CONFIG, DEG2RAD, GAUSS_K, J2000_JD, AU_KM, getCircleTexture, SOLAR_TYPE_COLORS, SOLAR_ORBIT_COLORS, SOLAR_COMP_COLORS, COMP_CATEGORY_MAP } from "./constants.js";
+import { getComposition } from "../data/spectralTypes.js";
 
 // J2000 mean orbital elements for planets (a in AU, angles in degrees, M0 at J2000)
 const PLANET_ORBITS = {
@@ -31,6 +32,7 @@ export class SolarSystemView {
     this._highlightSprite = null;
     this._highlightedName = null;
     this._filterSet = null;
+    this._colorMode = "type";
 
     this._initPlanets();
     this._createOrbitRings();
@@ -243,6 +245,10 @@ export class SolarSystemView {
     this._filterSet = idSet;
   }
 
+  setColorMode(mode) {
+    this._colorMode = mode;
+  }
+
   updatePlanetPositions(planetData) {
     if (!planetData || !planetData.bodies) return;
 
@@ -351,13 +357,41 @@ export class SolarSystemView {
       positions[j * 3 + 2] = -py;
 
       if (visible) {
-        colors[j * 3] = 0.53;
-        colors[j * 3 + 1] = 0.53;
-        colors[j * 3 + 2] = 0.6;
+        let color;
+        const colorMode = this._colorMode || "type";
+        switch (colorMode) {
+          case "orbit_zone": {
+            if (a < 1.3) color = SOLAR_ORBIT_COLORS.nea;
+            else if (a < 2.5) color = SOLAR_ORBIT_COLORS.inner;
+            else if (a < 3.3) color = SOLAR_ORBIT_COLORS.main;
+            else if (a < 5.2) color = SOLAR_ORBIT_COLORS.outer;
+            else color = SOLAR_ORBIT_COLORS.trojan;
+            break;
+          }
+          case "composition": {
+            const spec = data.spectral_types && data.spectral_types[j];
+            if (spec) {
+              const comp = getComposition(spec);
+              const catKey = comp ? (COMP_CATEGORY_MAP[comp.category] || "unknown") : "unknown";
+              color = SOLAR_COMP_COLORS[catKey] || SOLAR_COMP_COLORS.unknown;
+            } else {
+              color = SOLAR_COMP_COLORS.unknown;
+            }
+            break;
+          }
+          default: { // "type"
+            if (data.hazardous && data.hazardous[j]) color = SOLAR_TYPE_COLORS.hazardous;
+            else if (data.types && data.types[j] === "comet") color = SOLAR_TYPE_COLORS.comet;
+            else color = SOLAR_TYPE_COLORS.asteroid;
+          }
+        }
+        colors[j * 3] = color[0];
+        colors[j * 3 + 1] = color[1];
+        colors[j * 3 + 2] = color[2];
       } else {
-        colors[j * 3] = 0.15;
-        colors[j * 3 + 1] = 0.15;
-        colors[j * 3 + 2] = 0.2;
+        colors[j * 3] = 0;
+        colors[j * 3 + 1] = 0;
+        colors[j * 3 + 2] = 0;
       }
     }
 

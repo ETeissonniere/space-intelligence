@@ -55,12 +55,8 @@ export default function WorkerStatus() {
   const [status, setStatus] = useState({});
   const intervalRef = useRef(null);
 
+  // Fetch status on mount and periodically (faster when expanded)
   useEffect(() => {
-    if (!expanded) {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-      return;
-    }
-
     const fetchStatus = async () => {
       try {
         const data = await getWorkerStatus();
@@ -71,7 +67,8 @@ export default function WorkerStatus() {
     };
 
     fetchStatus();
-    intervalRef.current = setInterval(fetchStatus, 5000);
+    const interval = expanded ? 5000 : 30000;
+    intervalRef.current = setInterval(fetchStatus, interval);
 
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);

@@ -1,4 +1,5 @@
 import React from "react";
+import { DISCIPLINE_LABELS } from "../../data/disciplineLabels.js";
 
 // SATCAT operational status codes
 const OPS_STATUS_LABELS = {
@@ -106,45 +107,7 @@ const COUNTRY_LABELS = {
   SE: "Sweden",
 };
 
-// JSR mission discipline codes
-const DISCIPLINE_LABELS = {
-  PL: "Planetary Science",
-  ATM: "Atmospheric Science",
-  "P/F*": "Physics/Fluids (ret.)",
-  "P/F": "Physics/Fluids",
-  GEOD: "Geodesy",
-  BIO: "Biology/Life Science",
-  M: "Materials Science",
-  P: "Physics",
-  MG: "Microgravity",
-  "P*": "Physics (retired)",
-  "ATM*": "Atmospheric (retired)",
-  ION: "Ionosphere",
-  "SOL*": "Solar Physics (ret.)",
-  SOL: "Solar Physics",
-  "XRA*": "X-Ray Astronomy (ret.)",
-  XRA: "X-Ray Astronomy",
-  "MG/BIO": "Microgravity/Biology",
-  F: "Fluids",
-  "UVA*": "UV Astronomy (ret.)",
-  UVA: "UV Astronomy",
-  GRA: "Gravity Research",
-  "GRA*": "Gravity Research (ret.)",
-  "ION*": "Ionosphere (retired)",
-  "SX*": "Soft X-Ray (retired)",
-  SX: "Soft X-Ray",
-  ALT: "Altimetry",
-  IRA: "Infrared Astronomy",
-  OA: "Optical Astronomy",
-  MM: "Magnetosphere",
-  TECH: "Technology Demo",
-  AIS: "Ship Tracking (AIS)",
-  ESCI: "Earth Science",
-  GEO: "Geology",
-  RFA: "Radio Astronomy",
-  ENV: "Environment",
-  AUR: "Aurora",
-};
+// DISCIPLINE_LABELS imported from shared module
 
 function humanLabel(value, map) {
   return map[value] || value;

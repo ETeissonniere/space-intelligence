@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useStore } from "../store.js";
-import { searchObjects } from "../api/client.js";
+import { searchObjects, getMatchingObjectIds } from "../api/client.js";
 import FilterPanel from "./FilterPanel.jsx";
 
 const isMac = navigator.platform.toUpperCase().indexOf("MAC") >= 0;
@@ -29,21 +29,25 @@ export default function Toolbar() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       try {
-        const limit = hasFilters ? 5000 : 100;
-        const data = await searchObjects(
-          hasQuery ? query : undefined,
-          limit,
-          activeFilters,
-        );
-        const items = data.items || [];
+        const filterParams = {
+          ...activeFilters,
+          ...(hasQuery ? { search: query } : {}),
+        };
 
-        if (hasQuery) {
-          setResults(items.slice(0, 20));
+        // Fetch search dropdown results (small) and all matching IDs (lightweight) in parallel
+        const [searchData, idsData] = await Promise.all([
+          hasQuery ? searchObjects(query, 20, activeFilters) : Promise.resolve(null),
+          getMatchingObjectIds(filterParams),
+        ]);
+
+        if (searchData) {
+          setResults(searchData.items || []);
           setShowResults(true);
         }
 
-        if (items.length > 0) {
-          setSearchFilterIds(items.map((o) => o.id));
+        const allIds = idsData.ids || [];
+        if (allIds.length > 0) {
+          setSearchFilterIds(allIds);
         } else {
           setSearchFilterIds([]);
         }

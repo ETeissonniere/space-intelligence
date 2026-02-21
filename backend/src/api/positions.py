@@ -181,6 +181,9 @@ async def get_asteroid_positions(
         select(
             CelestialObject.id,
             CelestialObject.name,
+            CelestialObject.object_type,
+            CelestialObject.is_potentially_hazardous,
+            CelestialObject.extra_data["spectral_type"].astext.label("spectral_type"),
             OrbitalElement.semi_major_axis_au,
             OrbitalElement.eccentricity,
             OrbitalElement.inclination_deg,
@@ -202,6 +205,9 @@ async def get_asteroid_positions(
 
     ids = []
     names_list = []
+    types_list = []
+    hazardous_list = []
+    spectral_list = []
     a_list = []
     e_list = []
     i_list = []
@@ -211,9 +217,12 @@ async def get_asteroid_positions(
     epoch_list = []
 
     for row in rows:
-        obj_id, name, a, e, inc, omega, big_omega, m0, epoch = row
+        obj_id, name, obj_type, is_hazardous, spectral, a, e, inc, omega, big_omega, m0, epoch = row
         ids.append(obj_id)
         names_list.append(name)
+        types_list.append(obj_type)
+        hazardous_list.append(bool(is_hazardous))
+        spectral_list.append(spectral or "")
         a_list.append(a)
         e_list.append(e)
         i_list.append(inc or 0)
@@ -226,6 +235,9 @@ async def get_asteroid_positions(
         "count": len(ids),
         "ids": ids,
         "names": names_list,
+        "types": types_list,
+        "hazardous": hazardous_list,
+        "spectral_types": spectral_list,
         "a": a_list,
         "e": e_list,
         "i": i_list,

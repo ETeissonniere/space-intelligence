@@ -3,7 +3,7 @@ import { create } from "zustand";
 export const useStore = create((set) => ({
   // View
   viewMode: "earth_orbit", // 'solar_system' | 'earth_orbit'
-  setViewMode: (mode) => set({ viewMode: mode, filterOptions: null, currentPage: "visualization" }),
+  setViewMode: (mode) => set({ viewMode: mode, filterOptions: null, currentPage: "visualization", colorMode: "type" }),
 
   // Page
   currentPage: "visualization", // 'visualization' | 'insights'

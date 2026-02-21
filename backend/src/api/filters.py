@@ -90,6 +90,20 @@ async def get_filter_options(
     )
     ops_status_rows = (await db.execute(ops_status_q)).all()
 
+    spectral_q = (
+        select(
+            CelestialObject.extra_data["spectral_type"].astext.label("spectral_type"),
+            func.count(),
+        )
+        .where(
+            CelestialObject.extra_data["spectral_type"].astext.isnot(None),
+            CelestialObject.extra_data["spectral_type"].astext != "",
+        )
+        .group_by("spectral_type")
+        .order_by(func.count().desc())
+    )
+    spectral_rows = (await db.execute(spectral_q)).all()
+
     return {
         "types": [{"value": r[0], "count": r[1]} for r in type_rows],
         "sources": [{"value": r[0], "count": r[1]} for r in source_rows],
@@ -97,4 +111,5 @@ async def get_filter_options(
         "countries": [{"value": r[0], "count": r[1]} for r in country_rows],
         "disciplines": [{"value": r[0], "count": r[1]} for r in discipline_rows],
         "ops_statuses": [{"value": r[0], "count": r[1]} for r in ops_status_rows],
+        "spectral_types": [{"value": r[0], "count": r[1]} for r in spectral_rows],
     }

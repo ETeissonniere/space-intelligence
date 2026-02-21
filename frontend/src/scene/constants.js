@@ -106,7 +106,90 @@ export const COUNTRY_COLORS = {
   unknown: [0.35, 0.35, 0.4],
 };
 
-// Color mode metadata for legend display
+// Solar system object type colors
+export const SOLAR_TYPE_COLORS = {
+  asteroid:   [0.6, 0.55, 0.4],
+  comet:      [0.3, 0.8, 0.8],
+  hazardous:  [1.0, 0.25, 0.15],
+  unknown:    [0.5, 0.5, 0.5],
+};
+
+// Solar system orbit zone colors (semi-major axis based)
+export const SOLAR_ORBIT_COLORS = {
+  nea:       [1.0, 0.4, 0.2],    // Near-Earth (a < 1.3 AU)
+  inner:     [0.9, 0.75, 0.3],   // Inner belt (1.3-2.5 AU)
+  main:      [0.4, 0.65, 0.85],  // Main belt (2.5-3.3 AU)
+  outer:     [0.55, 0.4, 0.8],   // Outer belt (3.3-5.2 AU)
+  trojan:    [0.3, 0.75, 0.45],  // Jupiter Trojans / beyond (> 5.2 AU)
+  unknown:   [0.5, 0.5, 0.5],
+};
+
+// Solar system composition colors (spectral type category based)
+export const SOLAR_COMP_COLORS = {
+  carbonaceous: [0.35, 0.6, 0.85],   // Blue — C, B, F, G, Cb, Cg, Ch types
+  silicaceous:  [0.85, 0.65, 0.25],   // Gold — S, Q, Sa, Sk, Sl, Sq, Sr types
+  metallic:     [0.95, 0.85, 0.3],    // Yellow — M, Xk, Xc types
+  basaltic:     [0.75, 0.3, 0.6],     // Magenta — V type
+  primitive:    [0.5, 0.75, 0.45],    // Green — K, P, T types
+  organic:      [0.8, 0.4, 0.25],     // Orange-red — D type
+  enstatite:    [0.65, 0.55, 0.85],   // Lavender — E, Xe types
+  unknown:      [0.4, 0.4, 0.4],      // Gray — no spectral data
+};
+
+// Map spectral type category names → color keys
+export const COMP_CATEGORY_MAP = {
+  "Carbonaceous": "carbonaceous",
+  "Silicaceous": "silicaceous",
+  "Metallic": "metallic",
+  "Metallic-carbonaceous": "metallic",
+  "Basaltic": "basaltic",
+  "Primitive": "primitive",
+  "Organic-rich": "organic",
+  "Enstatite": "enstatite",
+  "Olivine-rich": "silicaceous",
+  "Pyroxene-rich": "silicaceous",
+  "Pyroxene-olivine": "silicaceous",
+  "Anomalous": "primitive",
+  "Mixed/Unknown": "unknown",
+  "Degenerate": "unknown",
+};
+
+// Solar system color modes for legend
+export const SOLAR_COLOR_MODES = {
+  type: {
+    label: "Type",
+    entries: [
+      { key: "asteroid", label: "Asteroid", color: SOLAR_TYPE_COLORS.asteroid },
+      { key: "hazardous", label: "Hazardous", color: SOLAR_TYPE_COLORS.hazardous },
+      { key: "comet", label: "Comet", color: SOLAR_TYPE_COLORS.comet },
+    ],
+  },
+  composition: {
+    label: "Composition",
+    entries: [
+      { key: "carbonaceous", label: "Carbonaceous", color: SOLAR_COMP_COLORS.carbonaceous },
+      { key: "silicaceous", label: "Silicaceous", color: SOLAR_COMP_COLORS.silicaceous },
+      { key: "metallic", label: "Metallic", color: SOLAR_COMP_COLORS.metallic },
+      { key: "basaltic", label: "Basaltic", color: SOLAR_COMP_COLORS.basaltic },
+      { key: "primitive", label: "Primitive", color: SOLAR_COMP_COLORS.primitive },
+      { key: "organic", label: "Organic-rich", color: SOLAR_COMP_COLORS.organic },
+      { key: "enstatite", label: "Enstatite", color: SOLAR_COMP_COLORS.enstatite },
+      { key: "unknown", label: "Unknown", color: SOLAR_COMP_COLORS.unknown },
+    ],
+  },
+  orbit_zone: {
+    label: "Orbit Zone",
+    entries: [
+      { key: "nea", label: "Near-Earth (<1.3 AU)", color: SOLAR_ORBIT_COLORS.nea },
+      { key: "inner", label: "Inner Belt (1.3-2.5 AU)", color: SOLAR_ORBIT_COLORS.inner },
+      { key: "main", label: "Main Belt (2.5-3.3 AU)", color: SOLAR_ORBIT_COLORS.main },
+      { key: "outer", label: "Outer Belt (3.3-5.2 AU)", color: SOLAR_ORBIT_COLORS.outer },
+      { key: "trojan", label: "Beyond (>5.2 AU)", color: SOLAR_ORBIT_COLORS.trojan },
+    ],
+  },
+};
+
+// Color mode metadata for legend display (Earth orbit)
 export const COLOR_MODES = {
   type: {
     label: "Type",

@@ -631,6 +631,97 @@
   color: #8899aa;
 }
 
+/* ============ Composition Section ============ */
+.composition-card {
+  background: rgba(20, 40, 60, 0.25);
+  border: 1px solid rgba(100, 140, 255, 0.12);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.composition-category {
+  font-size: 13px;
+  font-weight: 700;
+  color: #aabbdd;
+  margin-bottom: 4px;
+  letter-spacing: 0.02em;
+}
+
+.composition-desc {
+  font-size: 11.5px;
+  color: #8899aa;
+  line-height: 1.5;
+}
+
+.composition-minerals {
+  margin-bottom: 12px;
+}
+
+.composition-minerals-label {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: #556677;
+  font-weight: 600;
+  margin-bottom: 6px;
+  letter-spacing: 0.5px;
+}
+
+.composition-mineral-tag {
+  display: inline-block;
+  font-size: 10.5px;
+  color: #99aabb;
+  background: rgba(100, 140, 180, 0.1);
+  border: 1px solid rgba(100, 140, 180, 0.15);
+  border-radius: 4px;
+  padding: 2px 7px;
+  margin: 0 4px 4px 0;
+}
+
+.composition-resources {
+  margin-top: 4px;
+}
+
+.composition-resources-label {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: #556677;
+  font-weight: 600;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+
+.resource-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.resource-bar-label {
+  font-size: 10.5px;
+  color: #778899;
+  width: 110px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.resource-bar-track {
+  flex: 1;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.resource-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
 /* ============ Hover Tooltip ============ */
 .hover-tooltip {
   position: fixed;
@@ -739,6 +830,46 @@
   margin-top: 16px;
   color: #5566aa;
   font-size: 14px;
+  letter-spacing: 0.3px;
+}
+
+.loading-stats {
+  display: flex;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.loading-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.4;
+  transition: opacity 0.4s ease;
+}
+
+.loading-stat.done {
+  opacity: 1;
+}
+
+.loading-stat-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #5566aa;
+}
+
+.loading-stat-count {
+  font-size: 20px;
+  font-weight: 600;
+  color: #88aaff;
+  font-variant-numeric: tabular-nums;
+}
+
+.loading-total {
+  margin-top: 16px;
+  color: #445588;
+  font-size: 12px;
   letter-spacing: 0.3px;
 }
 

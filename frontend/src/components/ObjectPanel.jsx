@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useStore } from "../store.js";
 import { getObject } from "../api/client.js";
 import { getStateName, getOwnerName } from "../data/orgNames.js";
+import { formatDiscipline } from "../data/disciplineLabels.js";
+import { getComposition } from "../data/spectralTypes.js";
 
 const TABS = ["Overview", "Orbit", "Details"];
 
@@ -106,15 +108,46 @@ export default function ObjectPanel() {
 
             </div>
 
-            {(obj.radius_km || obj.mass_kg || obj.albedo || obj.absolute_magnitude) && (
+            {(obj.radius_km || obj.mass_kg || obj.albedo || obj.absolute_magnitude ||
+              meta.spectral_type || meta.rotation_period_h || meta.density) && (
               <div className="object-panel-section">
                 <h3>Physical Properties <SourceBadge name={SOURCE_LABELS[obj.source] || obj.source} /></h3>
                 {obj.radius_km && <Row label="Radius" value={`${obj.radius_km.toLocaleString()} km`} />}
                 {obj.mass_kg && <Row label="Mass" value={`${obj.mass_kg.toExponential(3)} kg`} />}
                 {obj.albedo && <Row label="Albedo" value={obj.albedo.toFixed(3)} />}
                 {obj.absolute_magnitude && <Row label="Abs. Magnitude" value={`${obj.absolute_magnitude} H`} />}
+                {meta.spectral_type && <Row label="Spectral Type" value={meta.spectral_type} />}
+                {meta.rotation_period_h && <Row label="Rotation Period" value={`${meta.rotation_period_h} h`} />}
+                {meta.density && <Row label="Density" value={`${meta.density} g/cm³`} />}
               </div>
             )}
+
+            {meta.spectral_type && (() => {
+              const comp = getComposition(meta.spectral_type);
+              if (!comp) return null;
+              return (
+                <div className="object-panel-section">
+                  <h3>Composition</h3>
+                  <div className="composition-card">
+                    <div className="composition-category">{comp.category}</div>
+                    <div className="composition-desc">{comp.description}</div>
+                  </div>
+                  <div className="composition-minerals">
+                    <span className="composition-minerals-label">Likely minerals:</span>
+                    {comp.minerals.map((m) => (
+                      <span key={m} className="composition-mineral-tag">{m}</span>
+                    ))}
+                  </div>
+                  <div className="composition-resources">
+                    <span className="composition-resources-label">Resource interest:</span>
+                    <ResourceBar label="Water & Volatiles" value={comp.resources.water} color="#4fc3f7" />
+                    <ResourceBar label="Carbon compounds" value={comp.resources.carbon} color="#a1887f" />
+                    <ResourceBar label="Metals" value={comp.resources.metals} color="#ffd54f" />
+                    <ResourceBar label="Silicates" value={comp.resources.silicates} color="#ce93d8" />
+                  </div>
+                </div>
+              );
+            })()}
 
             {(meta.torino_scale != null || meta.palermo_scale != null) && (
               <div className="object-panel-section">
@@ -246,7 +279,7 @@ export default function ObjectPanel() {
                 {meta.decay_date && <Row label="Decay Date" value={meta.decay_date} />}
                 {obj.orbit_class && <Row label="Orbit Class" value={obj.orbit_class} />}
                 {meta.mission_category && <Row label="Mission Category" value={meta.mission_category} />}
-                {meta.mission_discipline && <Row label="Mission Purpose" value={meta.mission_discipline} />}
+                {meta.mission_discipline && <Row label="Mission Purpose" value={formatDiscipline(meta.mission_discipline)} />}
                 {meta.end_of_life && <Row label="End of Life" value={meta.end_of_life} />}
               </div>
             )}
@@ -329,6 +362,20 @@ function Row({ label, value }) {
     <div className="object-panel-row">
       <span className="object-panel-label">{label}</span>
       <span className="object-panel-value">{value}</span>
+    </div>
+  );
+}
+
+function ResourceBar({ label, value, color }) {
+  return (
+    <div className="resource-bar-row">
+      <span className="resource-bar-label">{label}</span>
+      <div className="resource-bar-track">
+        <div
+          className="resource-bar-fill"
+          style={{ width: `${value * 10}%`, background: color }}
+        />
+      </div>
     </div>
   );
 }

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useStore } from "../store.js";
 import { getFilterOptions } from "../api/client.js";
 import { getStateName, getOwnerName } from "../data/orgNames.js";
+import { formatDiscipline } from "../data/disciplineLabels.js";
+import { getComposition } from "../data/spectralTypes.js";
 import SearchableSelect from "./SearchableSelect.jsx";
 
 export default function FilterPanel() {
@@ -49,6 +51,10 @@ export default function FilterPanel() {
     "?": "Unknown",
   };
   const formatOpsStatus = (v) => OPS_STATUS_LABELS[v] || v;
+  const formatSpectral = (v) => {
+    const comp = getComposition(v);
+    return comp ? `${v} — ${comp.category}` : v;
+  };
 
   return (
     <div className="filter-panel-wrapper">
@@ -117,6 +123,7 @@ export default function FilterPanel() {
               options={filterOptions?.disciplines}
               placeholder="All missions"
               onChange={(v) => updateFilter("discipline", v)}
+              formatLabel={formatDiscipline}
             />
           </div>
 
@@ -128,6 +135,17 @@ export default function FilterPanel() {
               placeholder="All statuses"
               onChange={(v) => updateFilter("ops_status", v)}
               formatLabel={formatOpsStatus}
+            />
+          </div>
+
+          <div className="filter-row">
+            <label>Composition</label>
+            <SearchableSelect
+              value={activeFilters.spectral_type || ""}
+              options={filterOptions?.spectral_types}
+              placeholder="All compositions"
+              onChange={(v) => updateFilter("spectral_type", v)}
+              formatLabel={formatSpectral}
             />
           </div>
 

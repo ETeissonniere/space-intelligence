@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 SBDB_QUERY_URL = "https://ssd-api.jpl.nasa.gov/sbdb_query.api"
 
-FIELDS = "full_name,spkid,epoch,e,a,i,om,w,ma,per,class,diameter,albedo,H,pha"
+FIELDS = "full_name,spkid,epoch,e,a,i,om,w,ma,per,class,diameter,albedo,H,pha,spec_T,spec_B,rot_per,density,GM"
 
 
 async def fetch_page(client: httpx.AsyncClient, kind: str, limit: int, offset: int) -> dict | None:
@@ -71,6 +71,24 @@ async def ingest(db: AsyncSession):
                     spkid = str(rec.get("spkid", "")).strip()
                     is_pha = str(rec.get("pha", "")).upper() == "Y"
 
+                    # Build extra_data with composition/physical fields
+                    extra = {}
+                    spec_t = rec.get("spec_T")
+                    spec_b = rec.get("spec_B")
+                    if spec_t:
+                        extra["spectral_type"] = spec_t
+                    elif spec_b:
+                        extra["spectral_type"] = spec_b
+                    rot_per = parse_field(rec.get("rot_per"))
+                    if rot_per:
+                        extra["rotation_period_h"] = rot_per
+                    density_val = parse_field(rec.get("density"))
+                    if density_val:
+                        extra["density"] = density_val
+                    gm_val = parse_field(rec.get("GM"))
+                    if gm_val:
+                        extra["gm"] = gm_val
+
                     existing = await db.execute(
                         select(CelestialObject).where(
                             CelestialObject.spkid == spkid,
@@ -81,6 +99,10 @@ async def ingest(db: AsyncSession):
                     if obj:
                         obj.updated_at = now
                         obj.is_potentially_hazardous = is_pha
+                        if extra:
+                            merged = dict(obj.extra_data) if obj.extra_data else {}
+                            merged.update(extra)
+                            obj.extra_data = merged
                     else:
                         obj = CelestialObject(
                             spkid=spkid,
@@ -92,6 +114,7 @@ async def ingest(db: AsyncSession):
                             absolute_magnitude=parse_field(rec.get("H")),
                             albedo=parse_field(rec.get("albedo")),
                             radius_km=parse_field(rec.get("diameter")) / 2 if parse_field(rec.get("diameter")) else None,
+                            extra_data=extra if extra else {},
                             updated_at=now,
                         )
                         db.add(obj)

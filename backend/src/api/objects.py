@@ -82,6 +82,7 @@ async def list_objects(
     country: str | None = None,
     discipline: str | None = None,
     ops_status: str | None = None,
+    spectral_type: str | None = None,
     limit: int = Query(default=100, le=10000),
     offset: int = 0,
     db: AsyncSession = Depends(get_db),
@@ -116,6 +117,9 @@ async def list_objects(
     if ops_status:
         q = q.where(CelestialObject.extra_data["ops_status"].astext == ops_status)
         count_q = count_q.where(CelestialObject.extra_data["ops_status"].astext == ops_status)
+    if spectral_type:
+        q = q.where(CelestialObject.extra_data["spectral_type"].astext == spectral_type)
+        count_q = count_q.where(CelestialObject.extra_data["spectral_type"].astext == spectral_type)
 
     total = (await db.execute(count_q)).scalar() or 0
 
@@ -138,6 +142,48 @@ async def list_objects(
 
     items = [ObjectSummary.model_validate(obj) for obj in result]
     return ObjectListResponse(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/objects/ids")
+async def list_object_ids(
+    type: str | None = None,
+    source: str | None = None,
+    search: str | None = None,
+    hazardous: bool | None = None,
+    owner: str | None = None,
+    country: str | None = None,
+    discipline: str | None = None,
+    ops_status: str | None = None,
+    spectral_type: str | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """Return just the IDs of matching objects (no limit) for visualization filtering."""
+    q = select(CelestialObject.id)
+
+    if type:
+        q = q.where(CelestialObject.object_type == type)
+    if source:
+        q = q.where(CelestialObject.source == source)
+    if search:
+        safe_search = _escape_like(search)
+        pattern = f"%{safe_search}%"
+        q = q.where(CelestialObject.name.ilike(pattern))
+    if hazardous is not None:
+        q = q.where(CelestialObject.is_potentially_hazardous == hazardous)
+    if owner:
+        safe_owner = _escape_like(owner)
+        q = q.where(CelestialObject.extra_data["owner"].astext.ilike(f"%{safe_owner}%"))
+    if country:
+        q = q.where(CelestialObject.extra_data["state"].astext == country)
+    if discipline:
+        q = q.where(CelestialObject.extra_data["mission_discipline"].astext == discipline)
+    if ops_status:
+        q = q.where(CelestialObject.extra_data["ops_status"].astext == ops_status)
+    if spectral_type:
+        q = q.where(CelestialObject.extra_data["spectral_type"].astext == spectral_type)
+
+    rows = (await db.execute(q)).scalars().all()
+    return {"ids": rows, "total": len(rows)}
 
 
 @router.get("/objects/{object_id}", response_model=ObjectDetail)

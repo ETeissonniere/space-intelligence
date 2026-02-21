@@ -42,6 +42,10 @@ export async function searchObjects(query, limit = 20, filters = {}) {
   return fetchJSON(`${BASE}/objects`, { search: query || undefined, limit, ...filters });
 }
 
+export async function getMatchingObjectIds(params = {}) {
+  return fetchJSON(`${BASE}/objects/ids`, params);
+}
+
 export async function getFilterOptions(view = "all") {
   return fetchJSON(`${BASE}/filters`, { view });
 }

@@ -49,8 +49,7 @@ export class SceneManager {
     // Orbit renderer
     this.orbitRenderer = new OrbitRenderer(this.scene);
 
-    // Starfield
-    this._createStarfield();
+    // No starfield — cleaner background for asteroid visibility
 
     // Picker (click + hover)
     this.picker = new Picker(
@@ -141,35 +140,7 @@ export class SceneManager {
 
   setColorMode(mode) {
     this.earthView.setColorMode(mode);
-  }
-
-  _createStarfield() {
-    const count = 8000;
-    const positions = new Float32Array(count * 3);
-    const sizes = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      const r = 120 + Math.random() * 40;
-      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-      positions[i * 3 + 2] = r * Math.cos(phi);
-      sizes[i] = 0.3 + Math.random() * 0.7;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
-    const mat = new THREE.PointsMaterial({
-      color: 0xffffff,
-      size: 0.08,
-      sizeAttenuation: true,
-      transparent: true,
-      opacity: 0.8,
-    });
-    this.starfield = new THREE.Points(geo, mat);
-    this.scene.add(this.starfield);
-    this.starfield.material.opacity = 0.3;
-    this.starfield.material.size = 0.04;
+    this.solarView.setColorMode(mode);
   }
 
   switchView(mode) {
@@ -185,8 +156,6 @@ export class SceneManager {
       this._animateCamera(new THREE.Vector3(0, 3, SOLAR_SCALE.cameraDistance));
       this.controls.minDistance = 0.01;
       this.controls.maxDistance = 150;
-      this.starfield.material.opacity = 0.8;
-      this.starfield.material.size = 0.08;
     } else {
       this.solarView.hide();
       this.earthView.show();
@@ -195,8 +164,6 @@ export class SceneManager {
       this._animateCamera(new THREE.Vector3(0, 20, EARTH_SCALE.cameraDistance));
       this.controls.minDistance = 7;
       this.controls.maxDistance = 300;
-      this.starfield.material.opacity = 0.3;
-      this.starfield.material.size = 0.04;
     }
     this.camera.updateProjectionMatrix();
     this.picker.setView(mode, mode === "solar_system" ? this.solarView : this.earthView);
