@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     orgs_interval_hours: int = 24
     sentry_interval_hours: int = 24
     cad_interval_hours: int = 24
-    fireball_interval_hours: int = 168  # weekly
+
     satnogs_interval_hours: int = 24
 
     model_config = {"env_file": ".env"}

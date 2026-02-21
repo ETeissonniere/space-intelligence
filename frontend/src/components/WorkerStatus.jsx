@@ -11,7 +11,7 @@ const INGESTER_LABELS = {
   orgs: "Orgs",
   cad: "Close Approach",
   sentry: "Sentry",
-  fireball: "Fireball",
+
   satnogs: "SatNOGS",
 };
 

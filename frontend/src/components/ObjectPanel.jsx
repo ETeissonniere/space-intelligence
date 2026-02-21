@@ -49,8 +49,7 @@ export default function ObjectPanel() {
   const meta = obj.metadata || {};
   const hasOrbitData = !!(elem);
   const hasDetails = !!(meta.owner || meta.manufacturer || meta.state || meta.country ||
-    meta.ops_status || meta.close_approaches?.length || meta.transmitters?.length ||
-    meta.fireball_lat != null);
+    meta.ops_status || meta.close_approaches?.length || meta.transmitters?.length);
 
   return (
     <div className="object-panel">
@@ -288,18 +287,7 @@ export default function ObjectPanel() {
               </div>
             )}
 
-            {meta.fireball_date && (
-              <div className="object-panel-section">
-                <h3>Fireball Event</h3>
-                {meta.fireball_date && <Row label="Date" value={meta.fireball_date} />}
-                {meta.fireball_lat != null && meta.fireball_lon != null && (
-                  <Row label="Location" value={`${meta.fireball_lat.toFixed(1)}°, ${meta.fireball_lon.toFixed(1)}°`} />
-                )}
-                {meta.fireball_alt_km != null && <Row label="Altitude" value={`${meta.fireball_alt_km} km`} />}
-                {meta.fireball_impact_kt != null && <Row label="Impact Energy" value={`${meta.fireball_impact_kt} kt TNT`} />}
-                {meta.fireball_velocity_km_s != null && <Row label="Velocity" value={`${meta.fireball_velocity_km_s} km/s`} />}
-              </div>
-            )}
+
           </>
         )}
       </div>

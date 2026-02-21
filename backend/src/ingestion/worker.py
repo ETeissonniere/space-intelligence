@@ -5,7 +5,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from src.config import settings
 from src.database import async_session
-from src.ingestion import cad, celestrak, fireball, horizons, jsr, neows, orgs, satcat_status, satnogs, sbdb, sentry
+from src.ingestion import cad, celestrak, horizons, jsr, neows, orgs, satcat_status, satnogs, sbdb, sentry
 from src.ingestion.status import set_status
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -57,10 +57,6 @@ async def run_sentry():
         await sentry.ingest(db)
 
 
-async def run_fireball():
-    async with async_session() as db:
-        await fireball.ingest(db)
-
 
 async def run_satnogs():
     async with async_session() as db:
@@ -96,7 +92,7 @@ async def initial_load():
         _safe("horizons", run_horizons(), "Horizons"),
         _safe("sbdb", run_sbdb(), "SBDB"),
         _safe("neows", run_neows(), "NeoWs"),
-        _safe("fireball", run_fireball(), "Fireball events"),
+
     )
 
     # Phase 2: Enrichment sources that depend on objects existing (run in parallel)
@@ -130,7 +126,7 @@ async def main():
     scheduler.add_job(lambda: _safe("orgs", run_orgs(), "Orgs"), "interval", hours=settings.orgs_interval_hours)
     scheduler.add_job(lambda: _safe("cad", run_cad(), "CAD close approach"), "interval", hours=settings.cad_interval_hours)
     scheduler.add_job(lambda: _safe("sentry", run_sentry(), "Sentry impact risk"), "interval", hours=settings.sentry_interval_hours)
-    scheduler.add_job(lambda: _safe("fireball", run_fireball(), "Fireball events"), "interval", hours=settings.fireball_interval_hours)
+
     scheduler.add_job(lambda: _safe("satnogs", run_satnogs(), "SatNOGS"), "interval", hours=settings.satnogs_interval_hours)
     scheduler.start()
 
