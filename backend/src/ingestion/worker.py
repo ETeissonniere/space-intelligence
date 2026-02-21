@@ -78,130 +78,39 @@ async def tracked(name: str, coro, label: str):
         raise
 
 
+async def _safe(name: str, coro, label: str):
+    """Run a tracked ingester, catching exceptions so gather() continues."""
+    try:
+        await tracked(name, coro, label)
+    except Exception as e:
+        logger.error(f"{label} failed: {e}")
+
+
 async def initial_load():
     logger.info("Running initial data load...")
-    try:
-        await tracked("celestrak", run_celestrak(), "CelesTrak")
-    except Exception as e:
-        logger.error(f"CelesTrak initial load failed: {e}")
-    try:
-        await tracked("horizons", run_horizons(), "Horizons")
-    except Exception as e:
-        logger.error(f"Horizons initial load failed: {e}")
-    try:
-        await tracked("sbdb", run_sbdb(), "SBDB")
-    except Exception as e:
-        logger.error(f"SBDB initial load failed: {e}")
-    try:
-        await tracked("neows", run_neows(), "NeoWs")
-    except Exception as e:
-        logger.error(f"NeoWs initial load failed: {e}")
-    try:
-        await tracked("jsr", run_jsr(), "JSR GCAT")
-    except Exception as e:
-        logger.error(f"JSR GCAT enrichment failed: {e}")
-    try:
-        await tracked("satcat_status", run_satcat_status(), "SATCAT status")
-    except Exception as e:
-        logger.error(f"SATCAT operational status enrichment failed: {e}")
-    try:
-        await tracked("orgs", run_orgs(), "Orgs")
-    except Exception as e:
-        logger.error(f"Orgs ingestion failed: {e}")
-    try:
-        await tracked("cad", run_cad(), "CAD close approach")
-    except Exception as e:
-        logger.error(f"CAD close approach ingestion failed: {e}")
-    try:
-        await tracked("sentry", run_sentry(), "Sentry impact risk")
-    except Exception as e:
-        logger.error(f"Sentry impact risk ingestion failed: {e}")
-    try:
-        await tracked("fireball", run_fireball(), "Fireball events")
-    except Exception as e:
-        logger.error(f"Fireball event ingestion failed: {e}")
-    try:
-        await tracked("satnogs", run_satnogs(), "SatNOGS")
-    except Exception as e:
-        logger.error(f"SatNOGS transmitter ingestion failed: {e}")
+
+    # Phase 1: Primary sources that create objects (run in parallel)
+    logger.info("Phase 1: Loading primary data sources in parallel...")
+    await asyncio.gather(
+        _safe("celestrak", run_celestrak(), "CelesTrak"),
+        _safe("horizons", run_horizons(), "Horizons"),
+        _safe("sbdb", run_sbdb(), "SBDB"),
+        _safe("neows", run_neows(), "NeoWs"),
+        _safe("fireball", run_fireball(), "Fireball events"),
+    )
+
+    # Phase 2: Enrichment sources that depend on objects existing (run in parallel)
+    logger.info("Phase 2: Enriching objects in parallel...")
+    await asyncio.gather(
+        _safe("jsr", run_jsr(), "JSR GCAT"),
+        _safe("satcat_status", run_satcat_status(), "SATCAT status"),
+        _safe("orgs", run_orgs(), "Orgs"),
+        _safe("cad", run_cad(), "CAD close approach"),
+        _safe("sentry", run_sentry(), "Sentry impact risk"),
+        _safe("satnogs", run_satnogs(), "SatNOGS"),
+    )
+
     logger.info("Initial data load complete")
-
-
-async def scheduled_celestrak():
-    try:
-        await tracked("celestrak", run_celestrak(), "CelesTrak")
-    except Exception as e:
-        logger.error(f"CelesTrak scheduled refresh failed: {e}")
-
-
-async def scheduled_horizons():
-    try:
-        await tracked("horizons", run_horizons(), "Horizons")
-    except Exception as e:
-        logger.error(f"Horizons scheduled refresh failed: {e}")
-
-
-async def scheduled_sbdb():
-    try:
-        await tracked("sbdb", run_sbdb(), "SBDB")
-    except Exception as e:
-        logger.error(f"SBDB scheduled refresh failed: {e}")
-
-
-async def scheduled_neows():
-    try:
-        await tracked("neows", run_neows(), "NeoWs")
-    except Exception as e:
-        logger.error(f"NeoWs scheduled refresh failed: {e}")
-
-
-async def scheduled_jsr():
-    try:
-        await tracked("jsr", run_jsr(), "JSR GCAT")
-    except Exception as e:
-        logger.error(f"JSR GCAT scheduled refresh failed: {e}")
-
-
-async def scheduled_satcat_status():
-    try:
-        await tracked("satcat_status", run_satcat_status(), "SATCAT status")
-    except Exception as e:
-        logger.error(f"SATCAT status scheduled refresh failed: {e}")
-
-
-async def scheduled_orgs():
-    try:
-        await tracked("orgs", run_orgs(), "Orgs")
-    except Exception as e:
-        logger.error(f"Orgs scheduled refresh failed: {e}")
-
-
-async def scheduled_cad():
-    try:
-        await tracked("cad", run_cad(), "CAD close approach")
-    except Exception as e:
-        logger.error(f"CAD scheduled refresh failed: {e}")
-
-
-async def scheduled_sentry():
-    try:
-        await tracked("sentry", run_sentry(), "Sentry impact risk")
-    except Exception as e:
-        logger.error(f"Sentry scheduled refresh failed: {e}")
-
-
-async def scheduled_fireball():
-    try:
-        await tracked("fireball", run_fireball(), "Fireball events")
-    except Exception as e:
-        logger.error(f"Fireball scheduled refresh failed: {e}")
-
-
-async def scheduled_satnogs():
-    try:
-        await tracked("satnogs", run_satnogs(), "SatNOGS")
-    except Exception as e:
-        logger.error(f"SatNOGS scheduled refresh failed: {e}")
 
 
 async def main():
@@ -212,17 +121,17 @@ async def main():
 
     # Schedule periodic refreshes
     scheduler = AsyncIOScheduler()
-    scheduler.add_job(scheduled_celestrak, "interval", hours=settings.celestrak_interval_hours)
-    scheduler.add_job(scheduled_horizons, "interval", hours=settings.horizons_interval_hours)
-    scheduler.add_job(scheduled_sbdb, "interval", hours=settings.sbdb_interval_hours)
-    scheduler.add_job(scheduled_neows, "interval", hours=settings.neows_interval_hours)
-    scheduler.add_job(scheduled_jsr, "interval", hours=settings.jsr_interval_hours)
-    scheduler.add_job(scheduled_satcat_status, "interval", hours=settings.ops_status_interval_hours)
-    scheduler.add_job(scheduled_orgs, "interval", hours=settings.orgs_interval_hours)
-    scheduler.add_job(scheduled_cad, "interval", hours=settings.cad_interval_hours)
-    scheduler.add_job(scheduled_sentry, "interval", hours=settings.sentry_interval_hours)
-    scheduler.add_job(scheduled_fireball, "interval", hours=settings.fireball_interval_hours)
-    scheduler.add_job(scheduled_satnogs, "interval", hours=settings.satnogs_interval_hours)
+    scheduler.add_job(lambda: _safe("celestrak", run_celestrak(), "CelesTrak"), "interval", hours=settings.celestrak_interval_hours)
+    scheduler.add_job(lambda: _safe("horizons", run_horizons(), "Horizons"), "interval", hours=settings.horizons_interval_hours)
+    scheduler.add_job(lambda: _safe("sbdb", run_sbdb(), "SBDB"), "interval", hours=settings.sbdb_interval_hours)
+    scheduler.add_job(lambda: _safe("neows", run_neows(), "NeoWs"), "interval", hours=settings.neows_interval_hours)
+    scheduler.add_job(lambda: _safe("jsr", run_jsr(), "JSR GCAT"), "interval", hours=settings.jsr_interval_hours)
+    scheduler.add_job(lambda: _safe("satcat_status", run_satcat_status(), "SATCAT status"), "interval", hours=settings.ops_status_interval_hours)
+    scheduler.add_job(lambda: _safe("orgs", run_orgs(), "Orgs"), "interval", hours=settings.orgs_interval_hours)
+    scheduler.add_job(lambda: _safe("cad", run_cad(), "CAD close approach"), "interval", hours=settings.cad_interval_hours)
+    scheduler.add_job(lambda: _safe("sentry", run_sentry(), "Sentry impact risk"), "interval", hours=settings.sentry_interval_hours)
+    scheduler.add_job(lambda: _safe("fireball", run_fireball(), "Fireball events"), "interval", hours=settings.fireball_interval_hours)
+    scheduler.add_job(lambda: _safe("satnogs", run_satnogs(), "SatNOGS"), "interval", hours=settings.satnogs_interval_hours)
     scheduler.start()
 
     logger.info("Scheduler started, waiting...")
