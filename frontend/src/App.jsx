@@ -109,6 +109,9 @@ export default function App() {
 
   // Fetch orbit trajectory when an object is selected
   useEffect(() => {
+    if (sceneRef.current) {
+      sceneRef.current.setSelectedSatellite(selectedObjectId || null);
+    }
     if (!selectedObjectId || !sceneRef.current) {
       if (sceneRef.current) sceneRef.current.clearSelectedOrbit();
       return;

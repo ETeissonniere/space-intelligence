@@ -121,6 +121,32 @@ export default function ObjectPanel() {
               {elem.bstar != null && <Row label="B* Drag" value={elem.bstar.toExponential(4)} />}
             </div>
 
+            {obj.derived_orbital && (
+              <div className="object-panel-section">
+                <h3>Derived Properties</h3>
+                {obj.derived_orbital.orbit_class && (
+                  <div className="object-panel-row">
+                    <span className="object-panel-label">Orbit Class</span>
+                    <span className={`orbit-class-badge orbit-${obj.derived_orbital.orbit_class.toLowerCase()}`}>
+                      {obj.derived_orbital.orbit_class}
+                    </span>
+                  </div>
+                )}
+                {obj.derived_orbital.semi_major_axis_km && (
+                  <Row label="Semi-major Axis" value={`${Math.round(obj.derived_orbital.semi_major_axis_km).toLocaleString()} km`} />
+                )}
+                {obj.derived_orbital.apogee_altitude_km != null && (
+                  <Row label="Apogee Altitude" value={`${Math.round(obj.derived_orbital.apogee_altitude_km).toLocaleString()} km`} />
+                )}
+                {obj.derived_orbital.perigee_altitude_km != null && (
+                  <Row label="Perigee Altitude" value={`${Math.round(obj.derived_orbital.perigee_altitude_km).toLocaleString()} km`} />
+                )}
+                {obj.derived_orbital.velocity_km_s && (
+                  <Row label="Orbital Velocity" value={`${obj.derived_orbital.velocity_km_s.toFixed(2)} km/s`} />
+                )}
+              </div>
+            )}
+
             {elem.tle_line1 && (
               <div className="object-panel-section">
                 <h3>TLE</h3>

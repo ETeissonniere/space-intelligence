@@ -121,6 +121,10 @@ export class SceneManager {
     this.orbitRenderer.setHoverKeplerianOrbit(elements, this.activeView, objectType);
   }
 
+  setSelectedSatellite(objectId) {
+    this.earthView.setSelectedSatellite(objectId);
+  }
+
   clearSelectedOrbit() {
     this.orbitRenderer.clearSelected();
   }

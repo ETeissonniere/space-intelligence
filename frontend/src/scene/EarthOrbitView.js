@@ -21,6 +21,7 @@ export class EarthOrbitView {
     // Highlight state
     this._highlightedIndex = -1;
     this._highlightSprite = null;
+    this._selectedSatId = null; // persists across hover changes
     this._filterSet = null; // Set of object IDs to show, or null for all
     this._colorMode = "type";
     this._dirty = true;
@@ -94,6 +95,9 @@ export class EarthOrbitView {
 
     // Create highlight indicator sprite
     this._createHighlightSprite();
+
+    // Create coverage cone (visibility footprint)
+    this._createCoverageCone();
   }
 
   _createHighlightSprite() {
@@ -135,6 +139,69 @@ export class EarthOrbitView {
     this.group.add(this._highlightSprite);
   }
 
+  _createCoverageCone() {
+    // Semi-transparent cone showing satellite ground footprint
+    // Geometry will be rebuilt when a satellite is selected
+    this._coneMat = new THREE.MeshBasicMaterial({
+      color: 0x44aaff,
+      transparent: true,
+      opacity: 0.06,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this._coverageCone = new THREE.Mesh(
+      new THREE.BufferGeometry(), // placeholder
+      this._coneMat
+    );
+    this._coverageCone.visible = false;
+    this.group.add(this._coverageCone);
+  }
+
+  _updateCoverageCone(x, y, z) {
+    const R = EARTH_SCALE.earthRadius;
+    const satDist = Math.sqrt(x * x + y * y + z * z);
+
+    if (satDist <= R) {
+      this._coverageCone.visible = false;
+      return;
+    }
+
+    // Geometric horizon half-angle
+    const cosHalf = R / satDist;
+    const sinHalf = Math.sqrt(1 - cosHalf * cosHalf);
+
+    // Cone tip at satellite, base tangent to Earth surface
+    const baseRadius = R * sinHalf;
+    const tangentDist = R * cosHalf;
+    const coneHeight = satDist - tangentDist;
+
+    // Rebuild geometry (ConeGeometry: radiusBottom, height, segments, open)
+    if (this._coverageCone.geometry) {
+      this._coverageCone.geometry.dispose();
+    }
+    this._coverageCone.geometry = new THREE.ConeGeometry(
+      baseRadius, coneHeight, 64, 1, true
+    );
+
+    // Dynamic opacity: higher for small cones (LEO), lower for large cones (GEO)
+    // altitude in scene units (1 unit = 1000 km)
+    const altScene = satDist - R;
+    // LEO (~0.4) -> 0.15, MEO (~20) -> 0.08, GEO (~36) -> 0.06
+    const opacity = Math.max(0.05, Math.min(0.15, 0.18 - altScene * 0.003));
+    this._coneMat.opacity = opacity;
+
+    // Position: center of cone (midpoint between tip and base)
+    const dir = new THREE.Vector3(x, y, z).normalize();
+    const midDist = tangentDist + coneHeight / 2;
+    this._coverageCone.position.copy(dir.clone().multiplyScalar(midDist));
+
+    // Orient: cone +Y axis should point from Earth toward satellite (along dir)
+    const up = new THREE.Vector3(0, 1, 0);
+    this._coverageCone.quaternion.setFromUnitVectors(up, dir);
+
+    this._coverageCone.visible = true;
+  }
+
   _addOrbitRing(radiusScene, color, label) {
     const ringGeo = new THREE.RingGeometry(radiusScene - 0.02, radiusScene + 0.02, 128);
     const ringMat = new THREE.MeshBasicMaterial({
@@ -159,6 +226,7 @@ export class EarthOrbitView {
 
     if (index < 0 || !this.satellitePoints) {
       this._highlightSprite.visible = false;
+      if (this._coverageCone) this._coverageCone.visible = false;
       return;
     }
 
@@ -169,15 +237,44 @@ export class EarthOrbitView {
 
     this._highlightSprite.position.set(x, y, z);
     this._highlightSprite.visible = true;
+
+    // Update coverage cone
+    this._updateCoverageCone(x, y, z);
+  }
+
+  setSelectedSatellite(objectId) {
+    this._selectedSatId = objectId || null;
+    if (objectId) {
+      this.highlightById(objectId);
+    }
   }
 
   highlightById(objectId) {
     if (!this._filteredIds || !objectId) {
+      // If no hover but there's a selected satellite, keep showing its cone
+      if (this._selectedSatId && this._filteredIds) {
+        const selIdx = this._filteredIds.indexOf(this._selectedSatId);
+        if (selIdx >= 0) {
+          // Keep cone visible for selected sat, but clear hover highlight
+          this._highlightedIndex = selIdx;
+          this._updateConeOnly(selIdx);
+          return;
+        }
+      }
       this.highlightSatellite(-1);
       return;
     }
     const idx = this._filteredIds.indexOf(objectId);
     this.highlightSatellite(idx);
+  }
+
+  _updateConeOnly(index) {
+    if (index < 0 || !this.satellitePoints || !this._coverageCone) return;
+    const positions = this.satellitePoints.geometry.attributes.position.array;
+    const x = positions[index * 3];
+    const y = positions[index * 3 + 1];
+    const z = positions[index * 3 + 2];
+    this._updateCoverageCone(x, y, z);
   }
 
   update(time, satData) {
@@ -371,13 +468,16 @@ export class EarthOrbitView {
 
     this.satellitePoints.geometry.attributes.position.needsUpdate = true;
 
-    // Update highlight position if active
+    // Update highlight position and coverage cone if active
     if (this._highlightedIndex >= 0) {
       const idx = this._highlightedIndex;
       const x = positions[idx * 3];
       const y = positions[idx * 3 + 1];
       const z = positions[idx * 3 + 2];
       this._highlightSprite.position.set(x, y, z);
+      if (this._coverageCone && this._coverageCone.visible) {
+        this._updateCoverageCone(x, y, z);
+      }
     }
   }
 

@@ -51,6 +51,7 @@ class ObjectDetail(BaseModel):
     created_at: datetime
     updated_at: datetime
     current_elements: OrbitalElementOut | None = None
+    derived_orbital: dict | None = None
 
     model_config = {"from_attributes": True, "populate_by_name": True}
 

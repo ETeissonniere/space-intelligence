@@ -1,3 +1,5 @@
+import math
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,6 +9,63 @@ from src.models import CelestialObject, OrbitalElement
 from src.schemas.objects import ObjectDetail, ObjectListResponse, ObjectSummary, OrbitalElementOut
 
 router = APIRouter()
+
+# Constants for satellite orbital calculations
+GM_EARTH = 398600.4418  # km^3/s^2
+R_EARTH_KM = 6371.0
+TWO_PI = 2 * math.pi
+
+
+def _compute_derived_orbital(elem, object_type: str) -> dict:
+    """Compute derived orbital properties for Earth-orbiting objects."""
+    derived = {}
+
+    if object_type not in ("satellite", "rocket_body", "debris"):
+        return derived
+
+    mm = elem.mean_motion  # rev/day
+    ecc = elem.eccentricity
+
+    if not mm or mm <= 0:
+        return derived
+
+    # Convert mean motion to rad/s
+    n_rad_s = mm * TWO_PI / 86400.0
+
+    # Semi-major axis (km): a = (GM / n^2)^(1/3)
+    a_km = (GM_EARTH / (n_rad_s**2)) ** (1.0 / 3.0)
+    derived["semi_major_axis_km"] = round(a_km, 3)
+
+    if ecc is not None and 0 <= ecc < 1:
+        apogee_alt = a_km * (1 + ecc) - R_EARTH_KM
+        perigee_alt = a_km * (1 - ecc) - R_EARTH_KM
+        derived["apogee_altitude_km"] = round(apogee_alt, 3)
+        derived["perigee_altitude_km"] = round(perigee_alt, 3)
+
+        # Orbital velocity at mean distance (circular approximation)
+        v_km_s = math.sqrt(GM_EARTH / a_km)
+        derived["velocity_km_s"] = round(v_km_s, 3)
+
+        # Orbit classification
+        inc = elem.inclination_deg or 0
+        if apogee_alt < 2000:
+            orbit_class = "LEO"
+        elif abs(apogee_alt - 35786) < 200 and ecc < 0.01:
+            orbit_class = "GEO"
+        elif apogee_alt > 35786 and perigee_alt < 2000:
+            orbit_class = "HEO"
+        elif (apogee_alt + perigee_alt) / 2 < 35786:
+            orbit_class = "MEO"
+        else:
+            orbit_class = "HEO"
+
+        # Sun-synchronous: LEO with inclination ~97-99°
+        if orbit_class == "LEO" and 95 <= inc <= 100:
+            orbit_class = "SSO"
+
+        derived["orbit_class"] = orbit_class
+
+    return derived
 
 
 def _escape_like(value: str) -> str:
@@ -90,4 +149,7 @@ async def get_object(object_id: int, db: AsyncSession = Depends(get_db)):
     detail = ObjectDetail.model_validate(obj)
     if elem:
         detail.current_elements = OrbitalElementOut.model_validate(elem)
+        derived = _compute_derived_orbital(elem, obj.object_type)
+        if derived:
+            detail.derived_orbital = derived
     return detail
