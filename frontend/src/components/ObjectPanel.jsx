@@ -103,7 +103,7 @@ export default function ObjectPanel() {
               {obj.international_designator && (
                 <Row label="Intl Designator" value={obj.international_designator} />
               )}
-              <Row label="Source" value={obj.source.replace("_", " ")} />
+
             </div>
 
             {(obj.radius_km || obj.mass_kg || obj.albedo || obj.absolute_magnitude) && (
