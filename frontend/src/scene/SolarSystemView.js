@@ -262,12 +262,12 @@ export class SolarSystemView {
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
 
     const mat = new THREE.PointsMaterial({
-      size: 0.008,
+      size: 0.015,
       map: getCircleTexture(),
       vertexColors: true,
       transparent: true,
       alphaTest: 0.5,
-      opacity: 0.5,
+      opacity: 0.6,
       sizeAttenuation: true,
     });
 

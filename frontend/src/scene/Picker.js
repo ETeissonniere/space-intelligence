@@ -23,7 +23,7 @@ export class Picker {
     if (mode === "earth_orbit") {
       this.raycaster.params.Points.threshold = 0.5;
     } else {
-      this.raycaster.params.Points.threshold = 0.3;
+      this.raycaster.params.Points.threshold = 0.5;
     }
   }
 
