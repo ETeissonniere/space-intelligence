@@ -205,14 +205,15 @@ export default function App() {
       // Read current state from store directly (no dependency array issues)
       const state = useStore.getState();
 
+      let time = state.currentTime;
       if (state.isPlaying) {
         const dtSim = dtReal * state.playSpeed;
-        const newTime = new Date(state.currentTime.getTime() + dtSim * 1000);
-        state.setCurrentTime(newTime);
+        time = new Date(time.getTime() + dtSim * 1000);
+        state.setCurrentTime(time);
       }
 
       if (sceneRef.current) {
-        sceneRef.current.update(state.currentTime, {
+        sceneRef.current.update(time, {
           planetPositions: state.planetPositions,
           satellitePositions: state.satellitePositions,
           asteroidElements: state.asteroidElements,
@@ -288,11 +289,19 @@ export default function App() {
       {loading && <LoadingScreen />}
       <canvas ref={canvasRef} className="scene-canvas" />
       <Toolbar />
-      <ColorModeSelector />
-      <ColorLegend />
-      <Timeline />
+      <div className="footer-bar">
+        <div className="footer-left">
+          <ColorModeSelector />
+        </div>
+        <div className="footer-center">
+          <Timeline />
+          <KeyboardShortcuts />
+        </div>
+        <div className="footer-right">
+          <ColorLegend />
+        </div>
+      </div>
       <HoverTooltip canvasRef={canvasRef} />
-      <KeyboardShortcuts />
       {selectedObjectId && <ObjectPanel />}
     </div>
   );

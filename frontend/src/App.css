@@ -190,12 +190,44 @@
   color: #556688;
 }
 
-/* ============ Timeline ============ */
-.timeline {
+/* ============ Footer Bar ============ */
+.footer-bar {
   position: absolute;
   bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.footer-bar > * {
+  pointer-events: auto;
+}
+
+.footer-left {
+  flex-shrink: 0;
+}
+
+.footer-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-right {
+  flex-shrink: 0;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* ============ Timeline ============ */
+.timeline {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -203,14 +235,7 @@
   background: rgba(12, 14, 30, 0.88);
   border: 1px solid rgba(100, 140, 255, 0.2);
   border-radius: 12px;
-  z-index: 10;
   backdrop-filter: blur(12px);
-  animation: slideUp 0.4s ease-out;
-}
-
-@keyframes slideUp {
-  from { transform: translateX(-50%) translateY(20px); opacity: 0; }
-  to { transform: translateX(-50%) translateY(0); opacity: 1; }
 }
 
 .timeline-play-btn {
@@ -614,6 +639,7 @@
 .tooltip-type-rocket_body { color: #ddcc44; background: rgba(200, 180, 40, 0.15); }
 .tooltip-type-asteroid { color: #ccbb88; background: rgba(160, 140, 100, 0.15); }
 .tooltip-type-planet { color: #88aaff; background: rgba(80, 120, 255, 0.15); }
+.tooltip-type-star { color: #ffdd44; background: rgba(255, 200, 40, 0.15); }
 .tooltip-type-comet { color: #88dddd; background: rgba(100, 200, 200, 0.15); }
 
 /* ============ Loading Screen ============ */
@@ -910,14 +936,9 @@
 
 /* ============ Color Mode Selector ============ */
 .color-mode-selector {
-  position: absolute;
-  bottom: 70px;
-  left: 16px;
   display: flex;
   align-items: center;
   gap: 8px;
-  z-index: 10;
-  animation: slideUp 0.4s ease-out;
 }
 
 .color-mode-label {
@@ -965,9 +986,6 @@
 
 /* ============ Color Legend ============ */
 .color-legend {
-  position: absolute;
-  bottom: 70px;
-  right: 16px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -975,9 +993,7 @@
   background: rgba(12, 14, 30, 0.88);
   border: 1px solid rgba(100, 140, 255, 0.2);
   border-radius: 10px;
-  z-index: 10;
   backdrop-filter: blur(12px);
-  animation: fadeInScale 0.2s ease-out;
 }
 
 .color-legend-item {
@@ -1001,24 +1017,20 @@
 
 /* ============ Keyboard Shortcuts ============ */
 .shortcuts-trigger {
-  position: absolute;
-  bottom: 70px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 28px;
-  height: 28px;
-  background: rgba(12, 14, 30, 0.7);
+  width: 32px;
+  height: 32px;
+  background: rgba(12, 14, 30, 0.88);
   border: 1px solid rgba(100, 140, 255, 0.2);
   border-radius: 50%;
   color: #556688;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  z-index: 10;
   transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .shortcuts-trigger:hover {

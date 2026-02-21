@@ -73,7 +73,7 @@ async def main():
     scheduler.add_job(run_horizons, "interval", hours=settings.horizons_interval_hours)
     scheduler.add_job(run_sbdb, "interval", hours=settings.sbdb_interval_hours)
     scheduler.add_job(run_neows, "interval", hours=settings.neows_interval_hours)
-    scheduler.add_job(run_jsr, "interval", hours=24)  # Daily enrichment
+    scheduler.add_job(run_jsr, "interval", hours=settings.jsr_interval_hours)
     scheduler.start()
 
     logger.info("Scheduler started, waiting...")

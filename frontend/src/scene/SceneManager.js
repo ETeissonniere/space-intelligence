@@ -11,7 +11,7 @@ export class SceneManager {
     this.canvas = canvas;
     this.onSelect = onSelect;
     this.onHover = onHover;
-    this.activeView = "solar_system";
+    this.activeView = "earth_orbit";
 
     // Renderer
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -26,25 +26,25 @@ export class SceneManager {
     this.camera = new THREE.PerspectiveCamera(
       60,
       canvas.clientWidth / canvas.clientHeight,
-      0.0001,
-      SOLAR_SCALE.farPlane,
+      0.1,
+      EARTH_SCALE.farPlane,
     );
-    this.camera.position.set(0, 3, SOLAR_SCALE.cameraDistance);
+    this.camera.position.set(0, 20, EARTH_SCALE.cameraDistance);
 
     // Controls
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
-    this.controls.minDistance = 0.01;
-    this.controls.maxDistance = 150;
+    this.controls.minDistance = 7;
+    this.controls.maxDistance = 300;
 
     // Ambient light
     this.scene.add(new THREE.AmbientLight(0x222244, 0.5));
 
     // Views
     this.solarView = new SolarSystemView(this.scene);
+    this.solarView.hide();
     this.earthView = new EarthOrbitView(this.scene);
-    this.earthView.hide();
 
     // Orbit renderer
     this.orbitRenderer = new OrbitRenderer(this.scene);
@@ -65,6 +65,7 @@ export class SceneManager {
         this._handleHover(data);
       }
     );
+    this.picker.setView("earth_orbit", this.earthView);
 
     // Event listeners
     canvas.addEventListener("click", (e) => this.picker.onClick(e));
@@ -89,7 +90,7 @@ export class SceneManager {
 
     // Highlight the hovered object in the view
     if (this.activeView === "solar_system") {
-      if (data && data.type === "planet") {
+      if (data && (data.type === "planet" || data.type === "star")) {
         this.solarView.highlightPlanet(data.name);
       } else if (data && data.type === "asteroid") {
         this.solarView.highlightAsteroidById(data.id);
@@ -97,7 +98,7 @@ export class SceneManager {
         this.solarView.highlightPlanet(null);
       }
     } else {
-      if (data && data.type === "satellite") {
+      if (data && data.id) {
         this.earthView.highlightById(data.id);
       } else {
         this.earthView.highlightById(null);
@@ -167,6 +168,8 @@ export class SceneManager {
     });
     this.starfield = new THREE.Points(geo, mat);
     this.scene.add(this.starfield);
+    this.starfield.material.opacity = 0.3;
+    this.starfield.material.size = 0.04;
   }
 
   switchView(mode) {

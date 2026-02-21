@@ -64,10 +64,11 @@ export class Picker {
     if (hits.length > 0) {
       const obj = hits[0].object;
       const name = obj.userData.name;
+      const type = obj.userData.type || "planet";
       if (isClick) {
-        this.onSelect({ name, type: "planet", id: null, lookupByName: true });
+        this.onSelect({ name, type, id: null, lookupByName: true });
       } else {
-        this._emitHover({ name, type: "planet", id: null, lookupByName: true });
+        this._emitHover({ name, type, id: null, lookupByName: true });
       }
       return;
     }
@@ -109,6 +110,8 @@ export class Picker {
 
     const pointHits = this.raycaster.intersectObject(points, false);
     if (pointHits.length > 0) {
+      // Sort by distance to ray (closest to cursor), not distance to camera
+      pointHits.sort((a, b) => (a.distanceToRay || 0) - (b.distanceToRay || 0));
       const index = pointHits[0].index;
       const id = this.currentView.getSatelliteIdAtIndex(index);
       const name = this.currentView.getSatelliteNameAtIndex(index);

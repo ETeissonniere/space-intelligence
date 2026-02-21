@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     horizons_interval_hours: int = 24
     sbdb_interval_hours: int = 168  # weekly
     neows_interval_hours: int = 12
+    jsr_interval_hours: int = 24
 
     model_config = {"env_file": ".env"}
 

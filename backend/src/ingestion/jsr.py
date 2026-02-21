@@ -1,26 +1,29 @@
 """Jonathan's Space Report (GCAT) ingester.
 
-Fetches the comprehensive satellite catalog from planet4589.org and
-enriches existing CelesTrak objects with additional metadata:
-owner, manufacturer, mass, dimensions, shape, orbit details, etc.
+Fetches the comprehensive satellite catalog from planet4589.org.
+Phase 1: Creates or updates objects from GCAT data (source="jsr" for new objects).
+Phase 2: Enriches existing objects (any source) with GCAT metadata.
 """
 
-import csv
-import io
 import logging
-import re
+import math
 from datetime import datetime, timezone
 
 import httpx
-from sqlalchemy import select, update
+from sqlalchemy import select, update, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models import CelestialObject
+from src.models import CelestialObject, OrbitalElement
 
 logger = logging.getLogger(__name__)
 
 SATCAT_URL = "https://planet4589.org/space/gcat/tsv/cat/satcat.tsv"
-CURRENTCAT_URL = "https://planet4589.org/space/gcat/tsv/derived/currentcat.tsv"
+
+R_EARTH_KM = 6371.0
+GM_KM3_S2 = 398600.4418
+AU_KM = 149597870.7
+BATCH_SIZE = 2000
 
 
 def parse_float(val: str | None) -> float | None:
@@ -43,10 +46,78 @@ def parse_int(val: str | None) -> int | None:
         return None
 
 
+def map_object_type(gcat_type: str, name: str = "") -> str:
+    t = gcat_type.strip().upper()
+    if t in ("D", "DEB", "DEBRIS") or "DEB" in t:
+        return "debris"
+    if t in ("R", "R/B") or "R/B" in t:
+        return "rocket_body"
+    if t in ("P", "PAYLOAD") or "PAYLOAD" in t:
+        return "satellite"
+    # Fallback: infer from name
+    nl = name.lower()
+    if nl.startswith("deb ") or " deb " in nl or nl.startswith("debris"):
+        return "debris"
+    if nl.startswith("r/b ") or " r/b " in nl:
+        return "rocket_body"
+    return "satellite"
+
+
+def parse_gcat_date(date_str: str) -> datetime | None:
+    """Parse GCAT date strings like '1957 Oct  4' or '2023 Jan 15'."""
+    if not date_str or not date_str.strip():
+        return None
+    date_str = date_str.strip()
+    # Try multiple formats
+    for fmt in ("%Y %b %d", "%Y %b  %d", "%Y-%m-%d"):
+        try:
+            # Normalize whitespace for the date parsing
+            normalized = " ".join(date_str.split())
+            dt = datetime.strptime(normalized, fmt)
+            return dt.replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    # Fallback: try to extract just year
+    try:
+        year = int(date_str[:4])
+        return datetime(year, 1, 1, tzinfo=timezone.utc)
+    except (ValueError, IndexError):
+        return None
+
+
+def compute_orbital_elements(perigee_km: float, apogee_km: float, inc_deg: float | None) -> dict:
+    """Derive approximate orbital elements from perigee/apogee altitudes."""
+    r_p = R_EARTH_KM + perigee_km
+    r_a = R_EARTH_KM + apogee_km
+    a = (r_a + r_p) / 2.0
+    e = (r_a - r_p) / (r_a + r_p) if (r_a + r_p) > 0 else 0.0
+
+    # mean motion in rev/day
+    if a > 0:
+        n_rad_s = math.sqrt(GM_KM3_S2 / (a ** 3))
+        mean_motion = n_rad_s * 86400.0 / (2.0 * math.pi)
+        orbital_period_days = 1.0 / mean_motion if mean_motion > 0 else None
+    else:
+        mean_motion = None
+        orbital_period_days = None
+
+    semi_major_axis_au = a / AU_KM
+
+    result = {
+        "semi_major_axis_au": semi_major_axis_au,
+        "eccentricity": e,
+        "mean_motion": mean_motion,
+        "orbital_period_days": orbital_period_days,
+    }
+    if inc_deg is not None:
+        result["inclination_deg"] = inc_deg
+    return result
+
+
 async def fetch_tsv(client: httpx.AsyncClient, url: str) -> list[dict]:
     """Fetch a TSV file and parse it into a list of dicts."""
     try:
-        resp = await client.get(url, timeout=60)
+        resp = await client.get(url, timeout=120)
         resp.raise_for_status()
         text = resp.text
     except Exception as e:
@@ -60,7 +131,6 @@ async def fetch_tsv(client: httpx.AsyncClient, url: str) -> list[dict]:
         if line.startswith("# "):
             continue
         if line.startswith("#"):
-            # Header line
             headers = [h.strip() for h in line.lstrip("#").split("\t")]
             continue
         if headers is None:
@@ -72,90 +142,235 @@ async def fetch_tsv(client: httpx.AsyncClient, url: str) -> list[dict]:
     return rows
 
 
+def build_enrichment(rec: dict) -> dict:
+    """Build enrichment metadata dict from a GCAT record."""
+    enrichment = {}
+    for key, meta_key in [
+        ("Owner", "owner"),
+        ("State", "state"),
+        ("Manufacturer", "manufacturer"),
+        ("Bus", "bus"),
+        ("Shape", "shape"),
+        ("Type", "jsr_type"),
+        ("Name", "jsr_name"),
+        ("PLName", "payload_name"),
+    ]:
+        val = rec.get(key, "").strip()
+        if val and val != "-":
+            enrichment[meta_key] = val
+
+    for key, meta_key in [
+        ("Length", "length_m"),
+        ("Diameter", "diameter_m"),
+        ("Span", "span_m"),
+        ("DryMass", "dry_mass_kg"),
+    ]:
+        v = parse_float(rec.get(key))
+        if v:
+            enrichment[meta_key] = v
+
+    alt = rec.get("AltNames", "").strip()
+    if alt and alt != "-":
+        enrichment["alt_names"] = alt
+
+    ldate = rec.get("LDate", "").strip()
+    if ldate:
+        try:
+            launch_year = int(ldate[:4])
+            if 1957 <= launch_year <= 2100:
+                enrichment["launch_year"] = str(launch_year)
+        except (ValueError, IndexError):
+            pass
+
+    return enrichment
+
+
 async def ingest(db: AsyncSession):
     logger.info("Starting JSR GCAT ingestion")
     now = datetime.now(timezone.utc)
+    created = 0
     enriched = 0
+    processed = 0
 
     async with httpx.AsyncClient() as client:
-        # Fetch the satcat for rich metadata
         rows = await fetch_tsv(client, SATCAT_URL)
         logger.info(f"JSR satcat: fetched {len(rows)} records")
 
         for rec in rows:
             satcat_id = rec.get("Satcat", "").strip()
-            if not satcat_id:
+            norad_id = parse_int(satcat_id) if satcat_id else None
+
+            name = rec.get("Name", "").strip()
+            if not name or name == "-":
+                name = rec.get("PLName", "").strip()
+            if not name or name == "-":
+                name = f"GCAT-{satcat_id}" if satcat_id else None
+            if not name:
                 continue
 
-            norad_id = parse_int(satcat_id)
-            if norad_id is None:
-                continue
+            piece = rec.get("Piece", "").strip()
+            intl_des = piece if piece and piece != "-" else None
 
-            # Find matching CelesTrak object by NORAD ID
-            q = select(CelestialObject).where(CelestialObject.norad_id == norad_id)
-            obj = (await db.execute(q)).scalar_one_or_none()
-            if not obj:
-                continue
-
-            # Build enrichment metadata
-            enrichment = {}
-            if rec.get("Owner"):
-                enrichment["owner"] = rec["Owner"].strip()
-            if rec.get("State"):
-                enrichment["state"] = rec["State"].strip()
-            if rec.get("Manufacturer"):
-                enrichment["manufacturer"] = rec["Manufacturer"].strip()
-            if rec.get("Bus"):
-                enrichment["bus"] = rec["Bus"].strip()
-            if rec.get("Shape"):
-                enrichment["shape"] = rec["Shape"].strip()
-            if rec.get("Type"):
-                enrichment["jsr_type"] = rec["Type"].strip()
-
+            gcat_type = rec.get("Type", "").strip()
+            obj_type = map_object_type(gcat_type, name)
             mass = parse_float(rec.get("Mass"))
-            dry_mass = parse_float(rec.get("DryMass"))
-            length = parse_float(rec.get("Length"))
-            diameter = parse_float(rec.get("Diameter"))
-            span = parse_float(rec.get("Span"))
+            enrichment = build_enrichment(rec)
 
-            if mass and not obj.mass_kg:
-                obj.mass_kg = mass
-            if length:
-                enrichment["length_m"] = length
-            if diameter:
-                enrichment["diameter_m"] = diameter
-            if span:
-                enrichment["span_m"] = span
-            if dry_mass:
-                enrichment["dry_mass_kg"] = dry_mass
+            if norad_id is not None:
+                # Try upsert by NORAD ID
+                existing_q = select(CelestialObject).where(CelestialObject.norad_id == norad_id)
+                existing = (await db.execute(existing_q)).scalar_one_or_none()
 
-            # Extract launch year from LDate (format: "1957 Oct  4")
-            ldate = rec.get("LDate", "").strip()
-            if ldate:
-                try:
-                    launch_year = int(ldate[:4])
-                    if 1957 <= launch_year <= 2100:
-                        enrichment["launch_year"] = str(launch_year)
-                except (ValueError, IndexError):
-                    pass
+                if existing:
+                    # Enrich existing object
+                    if mass and not existing.mass_kg:
+                        existing.mass_kg = mass
+                    if enrichment:
+                        existing_meta = dict(existing.extra_data) if existing.extra_data else {}
+                        existing_meta.update(enrichment)
+                        existing.extra_data = existing_meta
+                        existing.updated_at = now
+                    enriched += 1
+                else:
+                    # Create new object with NORAD ID via upsert
+                    tbl = CelestialObject.__table__
+                    meta_dict = enrichment
+                    stmt = insert(tbl).values(
+                        norad_id=norad_id,
+                        name=name,
+                        object_type=obj_type,
+                        source="jsr",
+                        international_designator=intl_des,
+                        mass_kg=mass,
+                        metadata=meta_dict,
+                        updated_at=now,
+                    ).on_conflict_do_update(
+                        index_elements=["norad_id"],
+                        set_={
+                            "metadata": text(
+                                "COALESCE(celestial_objects.metadata, '{}'::jsonb) || EXCLUDED.metadata::jsonb"
+                            ),
+                            "updated_at": now,
+                        },
+                    )
+                    await db.execute(stmt)
 
-            if rec.get("Name"):
-                enrichment["jsr_name"] = rec["Name"].strip()
-            if rec.get("PLName"):
-                enrichment["payload_name"] = rec["PLName"].strip()
-            if rec.get("AltNames"):
-                alt = rec["AltNames"].strip()
-                if alt and alt != "-":
-                    enrichment["alt_names"] = alt
+                    # Create orbital elements if we have orbital data
+                    await _create_orbital_elements(db, norad_id, rec, now, by_norad=True)
+                    created += 1
+            else:
+                # No NORAD ID - lookup by international designator
+                if intl_des:
+                    existing_q = select(CelestialObject).where(
+                        CelestialObject.international_designator == intl_des
+                    )
+                    existing = (await db.execute(existing_q)).scalar_one_or_none()
 
-            # Merge into existing metadata
-            if enrichment:
-                existing = dict(obj.extra_data) if obj.extra_data else {}
-                existing.update(enrichment)
-                obj.extra_data = existing
-                obj.updated_at = now
-                enriched += 1
+                    if existing:
+                        if mass and not existing.mass_kg:
+                            existing.mass_kg = mass
+                        if enrichment:
+                            existing_meta = dict(existing.extra_data) if existing.extra_data else {}
+                            existing_meta.update(enrichment)
+                            existing.extra_data = existing_meta
+                            existing.updated_at = now
+                        enriched += 1
+                    else:
+                        # Insert new object without NORAD ID
+                        tbl = CelestialObject.__table__
+                        stmt = insert(tbl).values(
+                            norad_id=None,
+                            name=name,
+                            object_type=obj_type,
+                            source="jsr",
+                            international_designator=intl_des,
+                            mass_kg=mass,
+                            metadata=enrichment,
+                            updated_at=now,
+                        ).returning(tbl.c.id)
+                        result = await db.execute(stmt)
+                        new_id = result.scalar_one()
+
+                        await _create_orbital_elements_by_id(db, new_id, rec, now)
+                        created += 1
+                else:
+                    # No NORAD ID and no international designator - insert by name
+                    tbl = CelestialObject.__table__
+                    stmt = insert(tbl).values(
+                        norad_id=None,
+                        name=name,
+                        object_type=obj_type,
+                        source="jsr",
+                        international_designator=None,
+                        mass_kg=mass,
+                        metadata=enrichment,
+                        updated_at=now,
+                    ).returning(tbl.c.id)
+                    result = await db.execute(stmt)
+                    new_id = result.scalar_one()
+
+                    await _create_orbital_elements_by_id(db, new_id, rec, now)
+                    created += 1
+
+            processed += 1
+            if processed % BATCH_SIZE == 0:
+                await db.commit()
+                logger.info(f"JSR GCAT progress: {processed}/{len(rows)} processed, {created} created, {enriched} enriched")
 
         await db.commit()
 
-    logger.info(f"JSR GCAT enrichment complete: {enriched} objects enriched")
+    logger.info(
+        f"JSR GCAT ingestion complete: {processed} processed, {created} created, {enriched} enriched"
+    )
+
+
+async def _create_orbital_elements(
+    db: AsyncSession, norad_id: int, rec: dict, now: datetime, *, by_norad: bool = True
+):
+    """Create orbital elements for an object identified by NORAD ID."""
+    perigee = parse_float(rec.get("Perigee"))
+    apogee = parse_float(rec.get("Apogee"))
+    inc = parse_float(rec.get("Inc"))
+    if perigee is None or apogee is None:
+        return
+
+    obj_q = select(CelestialObject.id).where(CelestialObject.norad_id == norad_id)
+    obj_id = (await db.execute(obj_q)).scalar_one_or_none()
+    if not obj_id:
+        return
+
+    await _create_orbital_elements_by_id(db, obj_id, rec, now)
+
+
+async def _create_orbital_elements_by_id(
+    db: AsyncSession, obj_id: int, rec: dict, now: datetime
+):
+    """Create orbital elements for an object identified by DB id."""
+    perigee = parse_float(rec.get("Perigee"))
+    apogee = parse_float(rec.get("Apogee"))
+    inc = parse_float(rec.get("Inc"))
+    if perigee is None or apogee is None:
+        return
+
+    orbital = compute_orbital_elements(perigee, apogee, inc)
+
+    epoch = parse_gcat_date(rec.get("ODate", "")) or now
+
+    # Mark any existing current elements as not current
+    await db.execute(
+        update(OrbitalElement)
+        .where(OrbitalElement.object_id == obj_id, OrbitalElement.is_current == True)
+        .values(is_current=False)
+    )
+
+    elem_stmt = insert(OrbitalElement).values(
+        object_id=obj_id,
+        epoch=epoch,
+        semi_major_axis_au=orbital.get("semi_major_axis_au"),
+        eccentricity=orbital.get("eccentricity"),
+        inclination_deg=orbital.get("inclination_deg"),
+        mean_motion=orbital.get("mean_motion"),
+        orbital_period_days=orbital.get("orbital_period_days"),
+        is_current=True,
+    ).on_conflict_do_nothing()
+    await db.execute(elem_stmt)

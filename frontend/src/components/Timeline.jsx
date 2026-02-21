@@ -1,7 +1,13 @@
 import React from "react";
 import { useStore } from "../store.js";
 
-const SPEEDS = [1, 10, 100, 1000, 10000];
+const SPEEDS = [1, 10, 100, 1000, 10000, 100000, 1000000];
+
+const formatSpeed = (s) => {
+  if (s >= 1000000) return `${s / 1000000}M`;
+  if (s >= 1000) return `${s / 1000}k`;
+  return `${s}`;
+};
 
 export default function Timeline() {
   const { currentTime, isPlaying, playSpeed, togglePlay, setPlaySpeed, setCurrentTime } = useStore();
@@ -43,7 +49,7 @@ export default function Timeline() {
             className={playSpeed === s ? "active" : ""}
             onClick={() => setPlaySpeed(s)}
           >
-            {s}x
+            {formatSpeed(s)}x
           </button>
         ))}
       </div>

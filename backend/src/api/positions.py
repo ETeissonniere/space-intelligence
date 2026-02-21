@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -139,14 +140,16 @@ async def get_satellite_positions(
     valid_y = []
     valid_z = []
     for i, (x, y, z) in enumerate(positions):
-        if x is not None:
+        if x is not None and not (math.isnan(x) or math.isnan(y) or math.isnan(z)):
             valid_ids.append(ids[i])
             valid_names.append(names[i])
             valid_types.append(types[i])
             valid_countries.append(countries[i])
             valid_launch_years.append(launch_years[i])
-            valid_mean_motions.append(round(elements[i]["mean_motion"], 8))
-            valid_inclinations.append(round(elements[i]["inclination_deg"] or 0, 4))
+            mm = elements[i].get("mean_motion") or 0
+            valid_mean_motions.append(round(mm, 8))
+            inc = elements[i].get("inclination_deg") or 0
+            valid_inclinations.append(round(inc, 4))
             valid_x.append(round(x, 3))
             valid_y.append(round(y, 3))
             valid_z.append(round(z, 3))

@@ -140,29 +140,43 @@ export class EarthOrbitView {
   }
 
   _createCoverageCone() {
-    // Semi-transparent cone showing satellite ground footprint
-    // Geometry will be rebuilt when a satellite is selected
-    this._coneMat = new THREE.MeshBasicMaterial({
+    // Selected satellite cone
+    this._selectedConeMat = new THREE.MeshBasicMaterial({
       color: 0x44aaff,
       transparent: true,
       opacity: 0.06,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    this._coverageCone = new THREE.Mesh(
-      new THREE.BufferGeometry(), // placeholder
-      this._coneMat
+    this._selectedCone = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      this._selectedConeMat
     );
-    this._coverageCone.visible = false;
-    this.group.add(this._coverageCone);
+    this._selectedCone.visible = false;
+    this.group.add(this._selectedCone);
+
+    // Hover satellite cone (lighter blue, dimmer)
+    this._hoverConeMat = new THREE.MeshBasicMaterial({
+      color: 0x88ccff,
+      transparent: true,
+      opacity: 0.04,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this._hoverCone = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      this._hoverConeMat
+    );
+    this._hoverCone.visible = false;
+    this.group.add(this._hoverCone);
   }
 
-  _updateCoverageCone(x, y, z) {
+  _updateCone(cone, mat, x, y, z, opacityMultiplier = 1.0) {
     const R = EARTH_SCALE.earthRadius;
     const satDist = Math.sqrt(x * x + y * y + z * z);
 
     if (satDist <= R) {
-      this._coverageCone.visible = false;
+      cone.visible = false;
       return;
     }
 
@@ -176,30 +190,28 @@ export class EarthOrbitView {
     const coneHeight = satDist - tangentDist;
 
     // Rebuild geometry (ConeGeometry: radiusBottom, height, segments, open)
-    if (this._coverageCone.geometry) {
-      this._coverageCone.geometry.dispose();
+    if (cone.geometry) {
+      cone.geometry.dispose();
     }
-    this._coverageCone.geometry = new THREE.ConeGeometry(
+    cone.geometry = new THREE.ConeGeometry(
       baseRadius, coneHeight, 64, 1, true
     );
 
     // Dynamic opacity: higher for small cones (LEO), lower for large cones (GEO)
-    // altitude in scene units (1 unit = 1000 km)
     const altScene = satDist - R;
-    // LEO (~0.4) -> 0.15, MEO (~20) -> 0.08, GEO (~36) -> 0.06
-    const opacity = Math.max(0.05, Math.min(0.15, 0.18 - altScene * 0.003));
-    this._coneMat.opacity = opacity;
+    const baseOpacity = Math.max(0.05, Math.min(0.15, 0.18 - altScene * 0.003));
+    mat.opacity = baseOpacity * opacityMultiplier;
 
     // Position: center of cone (midpoint between tip and base)
     const dir = new THREE.Vector3(x, y, z).normalize();
     const midDist = tangentDist + coneHeight / 2;
-    this._coverageCone.position.copy(dir.clone().multiplyScalar(midDist));
+    cone.position.copy(dir.clone().multiplyScalar(midDist));
 
     // Orient: cone +Y axis should point from Earth toward satellite (along dir)
     const up = new THREE.Vector3(0, 1, 0);
-    this._coverageCone.quaternion.setFromUnitVectors(up, dir);
+    cone.quaternion.setFromUnitVectors(up, dir);
 
-    this._coverageCone.visible = true;
+    cone.visible = true;
   }
 
   _addOrbitRing(radiusScene, color, label) {
@@ -226,7 +238,7 @@ export class EarthOrbitView {
 
     if (index < 0 || !this.satellitePoints) {
       this._highlightSprite.visible = false;
-      if (this._coverageCone) this._coverageCone.visible = false;
+      this._hoverCone.visible = false;
       return;
     }
 
@@ -238,39 +250,43 @@ export class EarthOrbitView {
     this._highlightSprite.position.set(x, y, z);
     this._highlightSprite.visible = true;
 
-    // Update coverage cone (only for actual satellites, not debris/rocket bodies)
+    // Update hover cone (only for satellites, not debris/rocket bodies)
+    // Hide hover cone if hovering the same satellite that is selected
+    const hoveredId = this._filteredIds ? this._filteredIds[index] : null;
     const satType = this._filteredTypes ? this._filteredTypes[index] : null;
-    if (satType === "satellite") {
-      this._updateCoverageCone(x, y, z);
-    } else if (this._coverageCone) {
-      this._coverageCone.visible = false;
+    if (satType === "satellite" && hoveredId !== this._selectedSatId) {
+      this._updateCone(this._hoverCone, this._hoverConeMat, x, y, z, 0.6);
+    } else {
+      this._hoverCone.visible = false;
     }
   }
 
   setSelectedSatellite(objectId) {
     this._selectedSatId = objectId || null;
-    if (objectId) {
-      this.highlightById(objectId);
+    if (objectId && this._filteredIds) {
+      const selIdx = this._filteredIds.indexOf(objectId);
+      if (selIdx >= 0) {
+        const selType = this._filteredTypes ? this._filteredTypes[selIdx] : null;
+        if (selType === "satellite") {
+          const positions = this.satellitePoints.geometry.attributes.position.array;
+          const x = positions[selIdx * 3];
+          const y = positions[selIdx * 3 + 1];
+          const z = positions[selIdx * 3 + 2];
+          this._updateCone(this._selectedCone, this._selectedConeMat, x, y, z, 1.0);
+        } else {
+          this._selectedCone.visible = false;
+        }
+        // Also highlight it
+        this.highlightById(objectId);
+      }
+    } else {
+      this._selectedCone.visible = false;
     }
   }
 
   highlightById(objectId) {
     if (!this._filteredIds || !objectId) {
-      // If no hover but there's a selected satellite, keep showing its cone
-      if (this._selectedSatId && this._filteredIds) {
-        const selIdx = this._filteredIds.indexOf(this._selectedSatId);
-        if (selIdx >= 0) {
-          // Keep cone visible for selected satellite, but clear hover highlight
-          this._highlightedIndex = selIdx;
-          const selType = this._filteredTypes ? this._filteredTypes[selIdx] : null;
-          if (selType === "satellite") {
-            this._updateConeOnly(selIdx);
-          } else if (this._coverageCone) {
-            this._coverageCone.visible = false;
-          }
-          return;
-        }
-      }
+      // Clear hover highlight and hover cone; selected cone stays independent
       this.highlightSatellite(-1);
       return;
     }
@@ -279,12 +295,12 @@ export class EarthOrbitView {
   }
 
   _updateConeOnly(index) {
-    if (index < 0 || !this.satellitePoints || !this._coverageCone) return;
+    if (index < 0 || !this.satellitePoints) return;
     const positions = this.satellitePoints.geometry.attributes.position.array;
     const x = positions[index * 3];
     const y = positions[index * 3 + 1];
     const z = positions[index * 3 + 2];
-    this._updateCoverageCone(x, y, z);
+    this._updateCone(this._selectedCone, this._selectedConeMat, x, y, z, 1.0);
   }
 
   update(time, satData) {
@@ -316,7 +332,7 @@ export class EarthOrbitView {
   }
 
   _initSatellitePoints(data) {
-    const maxCount = 60000;
+    const maxCount = 120000;
     const geo = new THREE.BufferGeometry();
     const positions = new Float32Array(maxCount * 3);
     const colors = new Float32Array(maxCount * 3);
@@ -478,18 +494,31 @@ export class EarthOrbitView {
 
     this.satellitePoints.geometry.attributes.position.needsUpdate = true;
 
-    // Update highlight position and coverage cone if active
+    // Update highlight sprite position
     if (this._highlightedIndex >= 0) {
       const idx = this._highlightedIndex;
       const x = positions[idx * 3];
       const y = positions[idx * 3 + 1];
       const z = positions[idx * 3 + 2];
       this._highlightSprite.position.set(x, y, z);
-      if (this._coverageCone && this._coverageCone.visible) {
+
+      // Update hover cone if visible
+      if (this._hoverCone.visible) {
         const satType = this._filteredTypes ? this._filteredTypes[idx] : null;
         if (satType === "satellite") {
-          this._updateCoverageCone(x, y, z);
+          this._updateCone(this._hoverCone, this._hoverConeMat, x, y, z, 0.6);
         }
+      }
+    }
+
+    // Update selected cone if visible
+    if (this._selectedCone.visible && this._selectedSatId && this._filteredIds) {
+      const selIdx = this._filteredIds.indexOf(this._selectedSatId);
+      if (selIdx >= 0) {
+        const sx = positions[selIdx * 3];
+        const sy = positions[selIdx * 3 + 1];
+        const sz = positions[selIdx * 3 + 2];
+        this._updateCone(this._selectedCone, this._selectedConeMat, sx, sy, sz, 1.0);
       }
     }
   }

@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 export const useStore = create((set) => ({
   // View
-  viewMode: "solar_system", // 'solar_system' | 'earth_orbit'
+  viewMode: "earth_orbit", // 'solar_system' | 'earth_orbit'
   setViewMode: (mode) => set({ viewMode: mode, filterOptions: null }),
 
   // Timeline
