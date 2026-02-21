@@ -22,6 +22,7 @@ function StateIndicator({ state }) {
   const dot = {
     completed: { color: "#4caf82", title: "Completed" },
     failed: { color: "#e05555", title: "Failed" },
+    pending: { color: "#888888", title: "Pending" },
     idle: { color: "#445566", title: "Idle" },
   }[state] || { color: "#445566", title: state };
 
@@ -39,6 +40,7 @@ function StateLabel({ state }) {
     running: { color: "#88bbff" },
     completed: { color: "#4caf82" },
     failed: { color: "#e05555" },
+    pending: { color: "#888888" },
     idle: { color: "#445566" },
   };
   return (
@@ -76,7 +78,17 @@ export default function WorkerStatus() {
     };
   }, [expanded]);
 
-  const entries = Object.entries(status);
+  // Merge API status with known ingesters so unreported ones show as "pending"
+  const merged = {};
+  for (const key of Object.keys(INGESTER_LABELS)) {
+    merged[key] = status[key] || { state: "pending", message: "" };
+  }
+  // Include any extra keys from the API not in INGESTER_LABELS
+  for (const [key, val] of Object.entries(status)) {
+    if (!merged[key]) merged[key] = val;
+  }
+
+  const entries = Object.entries(merged);
   const completed = entries.filter(([, v]) => v.state === "completed").length;
   const running = entries.filter(([, v]) => v.state === "running").length;
   const failed = entries.filter(([, v]) => v.state === "failed").length;
