@@ -22,7 +22,7 @@ export default function InsightsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const { selectObject, setCurrentPage } = useStore();
+  const { selectObject, setCurrentPage, setViewMode } = useStore();
 
   useEffect(() => {
     setLoading(true);
@@ -48,6 +48,7 @@ export default function InsightsPage() {
 
   const handleSelectObject = (id) => {
     selectObject(id);
+    setViewMode("solar_system");
     setCurrentPage("visualization");
   };
 
