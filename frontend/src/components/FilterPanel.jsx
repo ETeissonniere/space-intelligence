@@ -38,6 +38,17 @@ export default function FilterPanel() {
   const formatType = (v) => v.replace("_", " ");
   const formatOwner = (v) => getOwnerName(v);
   const formatCountry = (v) => getStateName(v);
+  const OPS_STATUS_LABELS = {
+    "+": "Operational",
+    "-": "Nonoperational",
+    "P": "Partially Operational",
+    "B": "Backup/Standby",
+    "S": "Spare",
+    "X": "Extended Mission",
+    "D": "Decayed",
+    "?": "Unknown",
+  };
+  const formatOpsStatus = (v) => OPS_STATUS_LABELS[v] || v;
 
   return (
     <div className="filter-panel-wrapper">
@@ -96,6 +107,27 @@ export default function FilterPanel() {
               placeholder="All countries"
               onChange={(v) => updateFilter("country", v)}
               formatLabel={formatCountry}
+            />
+          </div>
+
+          <div className="filter-row">
+            <label>Mission</label>
+            <SearchableSelect
+              value={activeFilters.discipline || ""}
+              options={filterOptions?.disciplines}
+              placeholder="All missions"
+              onChange={(v) => updateFilter("discipline", v)}
+            />
+          </div>
+
+          <div className="filter-row">
+            <label>Op Status</label>
+            <SearchableSelect
+              value={activeFilters.ops_status || ""}
+              options={filterOptions?.ops_statuses}
+              placeholder="All statuses"
+              onChange={(v) => updateFilter("ops_status", v)}
+              formatLabel={formatOpsStatus}
             />
           </div>
 

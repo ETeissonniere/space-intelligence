@@ -80,6 +80,8 @@ async def list_objects(
     hazardous: bool | None = None,
     owner: str | None = None,
     country: str | None = None,
+    discipline: str | None = None,
+    ops_status: str | None = None,
     limit: int = Query(default=100, le=10000),
     offset: int = 0,
     db: AsyncSession = Depends(get_db),
@@ -108,6 +110,12 @@ async def list_objects(
     if country:
         q = q.where(CelestialObject.extra_data["state"].astext == country)
         count_q = count_q.where(CelestialObject.extra_data["state"].astext == country)
+    if discipline:
+        q = q.where(CelestialObject.extra_data["mission_discipline"].astext == discipline)
+        count_q = count_q.where(CelestialObject.extra_data["mission_discipline"].astext == discipline)
+    if ops_status:
+        q = q.where(CelestialObject.extra_data["ops_status"].astext == ops_status)
+        count_q = count_q.where(CelestialObject.extra_data["ops_status"].astext == ops_status)
 
     total = (await db.execute(count_q)).scalar() or 0
 

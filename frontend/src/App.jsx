@@ -6,6 +6,7 @@ import {
   getSatellitePositions,
   getAsteroidElements,
   searchObjects,
+  getObject,
   getObjectTrajectory,
 } from "./api/client.js";
 import { SceneManager } from "./scene/SceneManager.js";
@@ -17,6 +18,7 @@ import LoadingScreen from "./components/LoadingScreen.jsx";
 import ColorModeSelector from "./components/ColorModeSelector.jsx";
 import ColorLegend from "./components/ColorLegend.jsx";
 import KeyboardShortcuts from "./components/KeyboardShortcuts.jsx";
+import WorkerStatus from "./components/WorkerStatus.jsx";
 import "./App.css";
 
 export default function App() {
@@ -79,28 +81,33 @@ export default function App() {
     };
   }, []);
 
-  // Initial data load
+  // Initial data load — show the scene as soon as planets are ready,
+  // then load satellites and asteroids in the background.
   useEffect(() => {
     async function load() {
       try {
-        const [stats, planets, asteroids] = await Promise.all([
+        const [stats, planets] = await Promise.all([
           getStats(),
           getPlanetPositions(),
-          getAsteroidElements(10000),
         ]);
         setStats(stats);
         setPlanetPositions(planets);
-        setAsteroidElements(asteroids);
         lastFetchRef.current.planets = Date.now();
+        setLoading(false);
 
+        // Load asteroids and satellites in parallel, non-blocking
+        const bgLoads = [getAsteroidElements(10000).then(setAsteroidElements)];
         if (stats.by_type?.satellite || stats.by_type?.debris) {
-          const sats = await getSatellitePositions();
-          setSatellitePositions(sats);
-          lastFetchRef.current.satellites = Date.now();
+          bgLoads.push(
+            getSatellitePositions().then((sats) => {
+              setSatellitePositions(sats);
+              lastFetchRef.current.satellites = Date.now();
+            })
+          );
         }
+        await Promise.all(bgLoads);
       } catch (e) {
         console.error("Initial load failed:", e);
-      } finally {
         setLoading(false);
       }
     }
@@ -119,9 +126,15 @@ export default function App() {
 
     const fetchTrajectory = async () => {
       try {
+        // Ensure object detail is loaded so we know the type for orbit coloring
+        let objData = useStore.getState().selectedObject;
+        if (!objData || objData.id !== selectedObjectId) {
+          try {
+            objData = await getObject(selectedObjectId);
+          } catch { /* fall through */ }
+        }
         const data = await getObjectTrajectory(selectedObjectId);
         if (!sceneRef.current) return;
-        const objData = useStore.getState().selectedObject;
         const objectType = objData?.object_type || (data.type === "keplerian" ? "planet" : "satellite");
         if (data.type === "keplerian") {
           sceneRef.current.setKeplerianOrbit(data, objectType);
@@ -291,7 +304,10 @@ export default function App() {
       <Toolbar />
       <div className="footer-bar">
         <div className="footer-left">
-          <ColorModeSelector />
+          <div className="footer-left-stack">
+            <WorkerStatus />
+            <ColorModeSelector />
+          </div>
         </div>
         <div className="footer-center">
           <Timeline />

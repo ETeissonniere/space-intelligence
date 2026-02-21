@@ -101,7 +101,10 @@ async def ingest(db: AsyncSession):
                     epoch_jd = parse_field(rec.get("epoch"))
                     if epoch_jd:
                         from datetime import timedelta
-                        epoch_dt = datetime(2000, 1, 1, 12, 0, 0, tzinfo=timezone.utc) + timedelta(days=epoch_jd - 2451545.0)
+                        try:
+                            epoch_dt = datetime(2000, 1, 1, 12, 0, 0, tzinfo=timezone.utc) + timedelta(days=epoch_jd - 2451545.0)
+                        except (ValueError, OverflowError):
+                            epoch_dt = now
                     else:
                         epoch_dt = now
 

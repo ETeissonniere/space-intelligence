@@ -5,6 +5,25 @@ import { getStateName, getOwnerName } from "../data/orgNames.js";
 
 const TABS = ["Overview", "Orbit", "Details"];
 
+const SOURCE_LABELS = {
+  celestrak: "CelesTrak",
+  jpl_horizons: "JPL Horizons",
+  jpl_sbdb: "JPL SBDB",
+  nasa_neows: "NeoWs",
+  jsr: "GCAT",
+};
+
+const OPS_STATUS_LABELS = {
+  "+": { label: "Operational", color: "#22c55e" },
+  "-": { label: "Nonoperational", color: "#ef4444" },
+  "P": { label: "Partially Operational", color: "#eab308" },
+  "B": { label: "Backup/Standby", color: "#eab308" },
+  "S": { label: "Spare", color: "#eab308" },
+  "X": { label: "Extended Mission", color: "#3b82f6" },
+  "D": { label: "Decayed", color: "#6b7280" },
+  "?": { label: "Unknown", color: "#6b7280" },
+};
+
 export default function ObjectPanel() {
   const { selectedObjectId, selectedObject, setSelectedObjectData, clearSelection } = useStore();
   const [activeTab, setActiveTab] = useState("Overview");
@@ -38,7 +57,7 @@ export default function ObjectPanel() {
   const meta = obj.metadata || {};
   const hasOrbitData = !!(elem);
   const hasDetails = !!(meta.owner || meta.manufacturer || meta.state || meta.country ||
-    meta.close_approaches?.length);
+    meta.ops_status || meta.close_approaches?.length || meta.transmitters?.length);
 
   return (
     <div className="object-panel">
@@ -77,23 +96,53 @@ export default function ObjectPanel() {
         {activeTab === "Overview" && (
           <>
             <div className="object-panel-section">
-              <h3>Identification</h3>
+              <h3>Identification <SourceBadge name={SOURCE_LABELS[obj.source] || obj.source} /></h3>
               {obj.norad_id && <Row label="NORAD ID" value={obj.norad_id} />}
               {obj.jpl_id && <Row label="JPL ID" value={obj.jpl_id} />}
               {obj.spkid && <Row label="SPK ID" value={obj.spkid} />}
               {obj.international_designator && (
                 <Row label="Intl Designator" value={obj.international_designator} />
               )}
-              <Row label="Source" value={obj.source.replace("_", " ")} />
+
             </div>
 
             {(obj.radius_km || obj.mass_kg || obj.albedo || obj.absolute_magnitude) && (
               <div className="object-panel-section">
-                <h3>Physical Properties</h3>
+                <h3>Physical Properties <SourceBadge name={SOURCE_LABELS[obj.source] || obj.source} /></h3>
                 {obj.radius_km && <Row label="Radius" value={`${obj.radius_km.toLocaleString()} km`} />}
                 {obj.mass_kg && <Row label="Mass" value={`${obj.mass_kg.toExponential(3)} kg`} />}
                 {obj.albedo && <Row label="Albedo" value={obj.albedo.toFixed(3)} />}
                 {obj.absolute_magnitude && <Row label="Abs. Magnitude" value={`${obj.absolute_magnitude} H`} />}
+              </div>
+            )}
+
+            {(meta.torino_scale != null || meta.palermo_scale != null) && (
+              <div className="object-panel-section">
+                <h3>Impact Risk <SourceBadge name="CNEOS Sentry" /></h3>
+                {meta.torino_scale != null && (
+                  <div className="object-panel-row">
+                    <span className="object-panel-label">Torino Scale</span>
+                    <span style={{
+                      ...TORINO_BADGE_STYLES[getTorinoColor(meta.torino_scale)],
+                      borderRadius: "4px",
+                      padding: "1px 8px",
+                      fontSize: "0.78em",
+                      fontWeight: 600,
+                      letterSpacing: "0.02em",
+                    }}>
+                      {meta.torino_scale}
+                    </span>
+                  </div>
+                )}
+                {meta.palermo_scale != null && (
+                  <Row label="Palermo Scale" value={Number(meta.palermo_scale).toFixed(2)} />
+                )}
+                {meta.impact_probability && (
+                  <Row label="Impact Probability" value={meta.impact_probability} />
+                )}
+                {meta.impact_year_range && (
+                  <Row label="Impact Window" value={meta.impact_year_range} />
+                )}
               </div>
             )}
           </>
@@ -102,7 +151,7 @@ export default function ObjectPanel() {
         {activeTab === "Orbit" && elem && (
           <>
             <div className="object-panel-section">
-              <h3>Orbital Elements</h3>
+              <h3>Orbital Elements <SourceBadge name={SOURCE_LABELS[obj.source] || obj.source} /></h3>
               <Row label="Epoch" value={new Date(elem.epoch).toISOString().slice(0, 10)} />
               {elem.semi_major_axis_au && <Row label="Semi-major Axis" value={`${elem.semi_major_axis_au.toFixed(4)} AU`} />}
               {elem.eccentricity != null && <Row label="Eccentricity" value={elem.eccentricity.toFixed(6)} />}
@@ -123,7 +172,7 @@ export default function ObjectPanel() {
 
             {obj.derived_orbital && (
               <div className="object-panel-section">
-                <h3>Derived Properties</h3>
+                <h3>Derived Properties <SourceBadge name="Computed" /></h3>
                 {obj.derived_orbital.orbit_class && (
                   <div className="object-panel-row">
                     <span className="object-panel-label">Orbit Class</span>
@@ -160,9 +209,26 @@ export default function ObjectPanel() {
 
         {activeTab === "Details" && (
           <>
-            {(meta.owner || meta.manufacturer || meta.state || meta.country) && (
+            {(meta.owner || meta.manufacturer || meta.state || meta.country || meta.ops_status) && (
               <div className="object-panel-section">
-                <h3>Metadata</h3>
+                <h3>Metadata <SourceBadge name="GCAT" /></h3>
+                {meta.ops_status && (() => {
+                  const status = OPS_STATUS_LABELS[meta.ops_status] || { label: meta.ops_status, color: "#6b7280" };
+                  return (
+                    <div className="object-panel-row">
+                      <span className="object-panel-label">Op Status</span>
+                      <span style={{
+                        background: status.color,
+                        color: "#fff",
+                        borderRadius: "4px",
+                        padding: "1px 8px",
+                        fontSize: "0.78em",
+                        fontWeight: 600,
+                        letterSpacing: "0.02em",
+                      }}>{status.label}</span>
+                    </div>
+                  );
+                })()}
                 {meta.owner && <Row label="Owner" value={getOwnerName(meta.owner)} />}
                 {meta.state && <Row label="Country" value={getStateName(meta.state)} />}
                 {meta.manufacturer && <Row label="Manufacturer" value={getOwnerName(meta.manufacturer)} />}
@@ -175,15 +241,19 @@ export default function ObjectPanel() {
                 {meta.payload_name && <Row label="Payload" value={meta.payload_name} />}
                 {meta.launch_year && <Row label="Launch Year" value={meta.launch_year} />}
                 {meta.launch_site && <Row label="Launch Site" value={meta.launch_site} />}
+                {meta.launch_vehicle && <Row label="Launch Vehicle" value={meta.launch_vehicle} />}
                 {meta.rcs_size && <Row label="RCS Size" value={meta.rcs_size} />}
                 {meta.decay_date && <Row label="Decay Date" value={meta.decay_date} />}
                 {obj.orbit_class && <Row label="Orbit Class" value={obj.orbit_class} />}
+                {meta.mission_category && <Row label="Mission Category" value={meta.mission_category} />}
+                {meta.mission_discipline && <Row label="Mission Purpose" value={meta.mission_discipline} />}
+                {meta.end_of_life && <Row label="End of Life" value={meta.end_of_life} />}
               </div>
             )}
 
             {meta.close_approaches && meta.close_approaches.length > 0 && (
               <div className="object-panel-section">
-                <h3>Close Approaches</h3>
+                <h3>Close Approaches <SourceBadge name="CNEOS" /></h3>
                 {meta.close_approaches.slice(0, 5).map((ca, i) => (
                   <div key={i} className="close-approach-item">
                     <div className="ca-date">{ca.date}</div>
@@ -197,10 +267,60 @@ export default function ObjectPanel() {
                 ))}
               </div>
             )}
+
+            {meta.transmitters && meta.transmitters.length > 0 && (
+              <div className="object-panel-section">
+                <h3>Radio Transmitters <SourceBadge name="SatNOGS" /></h3>
+                {meta.transmitters.map((tx, i) => (
+                  <div key={i} className="transmitter-item">
+                    <div className="tx-description">{tx.description}</div>
+                    {tx.downlink_low && (
+                      <div className="tx-detail">
+                        Downlink: {(tx.downlink_low / 1000000).toFixed(3)} MHz
+                        {tx.downlink_high && tx.downlink_high !== tx.downlink_low &&
+                          ` - ${(tx.downlink_high / 1000000).toFixed(3)} MHz`}
+                      </div>
+                    )}
+                    {tx.uplink_low && (
+                      <div className="tx-detail">
+                        Uplink: {(tx.uplink_low / 1000000).toFixed(3)} MHz
+                        {tx.uplink_high && tx.uplink_high !== tx.uplink_low &&
+                          ` - ${(tx.uplink_high / 1000000).toFixed(3)} MHz`}
+                      </div>
+                    )}
+                    {tx.mode && <div className="tx-detail">Mode: {tx.mode}</div>}
+                    {tx.baud && <div className="tx-detail">Baud: {tx.baud}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
+
+
           </>
         )}
       </div>
     </div>
+  );
+}
+
+function getTorinoColor(scale) {
+  const s = Number(scale);
+  if (s === 0) return "white";
+  if (s <= 4) return "green";
+  if (s <= 7) return "yellow";
+  return "red";
+}
+
+const TORINO_BADGE_STYLES = {
+  white: { background: "#f0f0f0", color: "#333" },
+  green: { background: "#4caf50", color: "#fff" },
+  yellow: { background: "#ff9800", color: "#fff" },
+  red: { background: "#f44336", color: "#fff" },
+};
+
+function SourceBadge({ name }) {
+  return (
+    <span className="source-badge">{name}</span>
   );
 }
 

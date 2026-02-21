@@ -19,6 +19,25 @@ from src.models import CelestialObject, OrbitalElement
 logger = logging.getLogger(__name__)
 
 SATCAT_URL = "https://planet4589.org/space/gcat/tsv/cat/satcat.tsv"
+PSATCAT_URL = "https://planet4589.org/space/gcat/tsv/cat/psatcat.tsv"
+LV_URL = "https://planet4589.org/space/gcat/tsv/tables/lv.tsv"
+LAUNCHLOG_URL = "https://planet4589.org/space/gcat/tsv/derived/launchlog.tsv"
+
+MISSION_CATEGORY_MAP = {
+    "C": "Commercial",
+    "G": "Government",
+    "M": "Military",
+    "A": "Amateur",
+    "E": "Education",
+}
+
+MISSION_DISCIPLINE_MAP = {
+    "Com": "Communications",
+    "Obs": "Earth Observation",
+    "Nav": "Navigation",
+    "Sci": "Science",
+    "Tech": "Technology",
+}
 
 R_EARTH_KM = 6371.0
 GM_KM3_S2 = 398600.4418
@@ -319,9 +338,176 @@ async def ingest(db: AsyncSession):
 
         await db.commit()
 
+        # Phase 2: Enrich with psatcat.tsv (mission purpose & category)
+        await _ingest_psatcat(db, client)
+
+        # Phase 3: Enrich with launch vehicle names from lv.tsv + launchlog.tsv
+        await _ingest_launch_vehicles(db, client)
+
     logger.info(
         f"JSR GCAT ingestion complete: {processed} processed, {created} created, {enriched} enriched"
     )
+
+
+async def _ingest_psatcat(db: AsyncSession, client: httpx.AsyncClient):
+    """Phase 2: Enrich existing objects with mission purpose & category from psatcat.tsv."""
+    logger.info("JSR GCAT Phase 2: fetching psatcat.tsv for mission enrichment")
+    rows = await fetch_tsv(client, PSATCAT_URL)
+    logger.info(f"JSR psatcat: fetched {len(rows)} records")
+
+    if not rows:
+        return
+
+    # Detect available columns from first row
+    # psatcat.tsv uses JCAT/Piece (intl designator), NOT Satcat (NORAD ID)
+    sample = rows[0] if rows else {}
+    cat_col = next((c for c in ["Category", "Cat", "MissionCategory"] if c in sample), None)
+    disc_col = next((c for c in ["Discipline", "Disc", "Purpose", "Mission"] if c in sample), None)
+    eol_col = next((c for c in ["EndOfLife", "EOL", "EDate", "TDate", "DecommDate"] if c in sample), None)
+    un_col = next((c for c in ["UNReg", "UN", "UNRegistration"] if c in sample), None)
+    piece_col = next((c for c in ["Piece", "IntlDes", "INTLDES"] if c in sample), "Piece")
+
+    logger.info(
+        f"psatcat columns detected: piece={piece_col}, category={cat_col}, "
+        f"discipline={disc_col}, eol={eol_col}, un={un_col}"
+    )
+
+    now = datetime.now(timezone.utc)
+    enriched = 0
+    processed = 0
+
+    for rec in rows:
+        piece = rec.get(piece_col, "").strip()
+        if not piece or piece == "-":
+            processed += 1
+            continue
+
+        enrichment = {}
+
+        if cat_col:
+            raw_cat = rec.get(cat_col, "").strip()
+            if raw_cat and raw_cat != "-":
+                enrichment["mission_category"] = MISSION_CATEGORY_MAP.get(raw_cat, raw_cat)
+
+        if disc_col:
+            raw_disc = rec.get(disc_col, "").strip()
+            if raw_disc and raw_disc != "-":
+                enrichment["mission_discipline"] = MISSION_DISCIPLINE_MAP.get(raw_disc, raw_disc)
+
+        if eol_col:
+            raw_eol = rec.get(eol_col, "").strip()
+            if raw_eol and raw_eol != "-":
+                enrichment["end_of_life"] = raw_eol
+
+        if un_col:
+            raw_un = rec.get(un_col, "").strip()
+            if raw_un and raw_un != "-":
+                enrichment["un_registration"] = raw_un
+
+        if not enrichment:
+            processed += 1
+            continue
+
+        try:
+            existing_q = select(CelestialObject).where(
+                CelestialObject.international_designator == piece
+            )
+            matches = (await db.execute(existing_q)).scalars().all()
+            for existing in matches:
+                existing_meta = dict(existing.extra_data) if existing.extra_data else {}
+                existing_meta.update(enrichment)
+                existing.extra_data = existing_meta
+                existing.updated_at = now
+                enriched += 1
+        except Exception as e:
+            logger.warning(f"Error enriching piece {piece}: {e}")
+
+        processed += 1
+        if processed % BATCH_SIZE == 0:
+            await db.commit()
+            logger.info(f"JSR psatcat progress: {processed}/{len(rows)} processed, {enriched} enriched")
+
+    await db.commit()
+    logger.info(f"JSR psatcat enrichment complete: {processed} processed, {enriched} enriched")
+
+
+async def _ingest_launch_vehicles(db: AsyncSession, client: httpx.AsyncClient):
+    """Phase 3: Enrich existing objects with launch vehicle names from lv.tsv + launchlog.tsv."""
+    logger.info("JSR GCAT Phase 3: fetching launch vehicle data")
+
+    lv_rows = await fetch_tsv(client, LV_URL)
+    logger.info(f"JSR lv.tsv: fetched {len(lv_rows)} records")
+
+    if not lv_rows:
+        return
+
+    # Build lv_code -> lv_name lookup. The first column is #LV_Name (the code/name used
+    # in launchlog's LV_Type field). lv.tsv uses LV_Name as both code and display name.
+    sample = lv_rows[0] if lv_rows else {}
+    lv_name_col = next((c for c in ["LV_Name", "#LV_Name", "LV"] if c in sample), None)
+
+    lv_name_map = {}
+    if lv_name_col:
+        for row in lv_rows:
+            lv_code = row.get(lv_name_col, "").strip()
+            if lv_code and lv_code not in ("-", "?"):
+                lv_name_map[lv_code] = lv_code
+
+    logger.info(f"JSR lv.tsv: built lookup with {len(lv_name_map)} launch vehicles")
+
+    launchlog_rows = await fetch_tsv(client, LAUNCHLOG_URL)
+    logger.info(f"JSR launchlog.tsv: fetched {len(launchlog_rows)} records")
+
+    if not launchlog_rows:
+        return
+
+    # Detect columns in launchlog
+    ll_sample = launchlog_rows[0] if launchlog_rows else {}
+    piece_col = next((c for c in ["Piece", "INTLDES", "IntlDes"] if c in ll_sample), "Piece")
+    lv_col = next((c for c in ["LV_Type", "LV", "LaunchVehicle"] if c in ll_sample), "LV_Type")
+
+    logger.info(f"launchlog columns detected: piece={piece_col}, lv={lv_col}")
+
+    now = datetime.now(timezone.utc)
+    enriched = 0
+    processed = 0
+
+    for rec in launchlog_rows:
+        intl_des = rec.get(piece_col, "").strip()
+        lv_code = rec.get(lv_col, "").strip()
+
+        if not intl_des or intl_des == "-":
+            processed += 1
+            continue
+
+        if not lv_code or lv_code in ("-", "?"):
+            processed += 1
+            continue
+
+        # Look up human-readable name (in lv.tsv the name IS the code)
+        lv_name = lv_name_map.get(lv_code, lv_code)
+
+        try:
+            existing_q = select(CelestialObject).where(
+                CelestialObject.international_designator == intl_des
+            )
+            matches = (await db.execute(existing_q)).scalars().all()
+            for existing in matches:
+                existing_meta = dict(existing.extra_data) if existing.extra_data else {}
+                existing_meta["launch_vehicle"] = lv_name
+                existing.extra_data = existing_meta
+                existing.updated_at = now
+                enriched += 1
+        except Exception as e:
+            logger.warning(f"Error enriching launch vehicle for {intl_des}: {e}")
+
+        processed += 1
+        if processed % BATCH_SIZE == 0:
+            await db.commit()
+            logger.info(f"JSR launchlog progress: {processed}/{len(launchlog_rows)} processed, {enriched} enriched")
+
+    await db.commit()
+    logger.info(f"JSR launchlog enrichment complete: {processed} processed, {enriched} enriched")
 
 
 async def _create_orbital_elements(
