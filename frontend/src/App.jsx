@@ -80,28 +80,33 @@ export default function App() {
     };
   }, []);
 
-  // Initial data load
+  // Initial data load — show the scene as soon as planets are ready,
+  // then load satellites and asteroids in the background.
   useEffect(() => {
     async function load() {
       try {
-        const [stats, planets, asteroids] = await Promise.all([
+        const [stats, planets] = await Promise.all([
           getStats(),
           getPlanetPositions(),
-          getAsteroidElements(10000),
         ]);
         setStats(stats);
         setPlanetPositions(planets);
-        setAsteroidElements(asteroids);
         lastFetchRef.current.planets = Date.now();
+        setLoading(false);
 
+        // Load asteroids and satellites in parallel, non-blocking
+        const bgLoads = [getAsteroidElements(10000).then(setAsteroidElements)];
         if (stats.by_type?.satellite || stats.by_type?.debris) {
-          const sats = await getSatellitePositions();
-          setSatellitePositions(sats);
-          lastFetchRef.current.satellites = Date.now();
+          bgLoads.push(
+            getSatellitePositions().then((sats) => {
+              setSatellitePositions(sats);
+              lastFetchRef.current.satellites = Date.now();
+            })
+          );
         }
+        await Promise.all(bgLoads);
       } catch (e) {
         console.error("Initial load failed:", e);
-      } finally {
         setLoading(false);
       }
     }
