@@ -61,9 +61,40 @@ async def get_filter_options(
     )
     country_rows = (await db.execute(country_q)).all()
 
+    discipline_q = (
+        select(
+            CelestialObject.extra_data["mission_discipline"].astext.label("discipline"),
+            func.count(),
+        )
+        .where(
+            CelestialObject.extra_data["mission_discipline"].astext.isnot(None),
+            CelestialObject.extra_data["mission_discipline"].astext != "",
+        )
+        .group_by("discipline")
+        .order_by(func.count().desc())
+        .limit(100)
+    )
+    discipline_rows = (await db.execute(discipline_q)).all()
+
+    ops_status_q = (
+        select(
+            CelestialObject.extra_data["ops_status"].astext.label("ops_status"),
+            func.count(),
+        )
+        .where(
+            CelestialObject.extra_data["ops_status"].astext.isnot(None),
+            CelestialObject.extra_data["ops_status"].astext != "",
+        )
+        .group_by("ops_status")
+        .order_by(func.count().desc())
+    )
+    ops_status_rows = (await db.execute(ops_status_q)).all()
+
     return {
         "types": [{"value": r[0], "count": r[1]} for r in type_rows],
         "sources": [{"value": r[0], "count": r[1]} for r in source_rows],
         "owners": [{"value": r[0], "count": r[1]} for r in owner_rows],
         "countries": [{"value": r[0], "count": r[1]} for r in country_rows],
+        "disciplines": [{"value": r[0], "count": r[1]} for r in discipline_rows],
+        "ops_statuses": [{"value": r[0], "count": r[1]} for r in ops_status_rows],
     }

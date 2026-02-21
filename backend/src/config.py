@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     sbdb_interval_hours: int = 168  # weekly
     neows_interval_hours: int = 12
     jsr_interval_hours: int = 24
+    ops_status_interval_hours: int = 6
+    orgs_interval_hours: int = 24
+    sentry_interval_hours: int = 24
+    cad_interval_hours: int = 24
+    fireball_interval_hours: int = 168  # weekly
+    satnogs_interval_hours: int = 24
 
     model_config = {"env_file": ".env"}
 

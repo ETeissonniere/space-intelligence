@@ -49,3 +49,7 @@ export async function getFilterOptions(view = "all") {
 export async function getObjectTrajectory(objectId, steps = 120) {
   return fetchJSON(`${BASE}/positions/trajectory/${objectId}`, { steps });
 }
+
+export async function getWorkerStatus() {
+  return fetchJSON(`${BASE}/worker/status`);
+}

@@ -17,6 +17,7 @@ import LoadingScreen from "./components/LoadingScreen.jsx";
 import ColorModeSelector from "./components/ColorModeSelector.jsx";
 import ColorLegend from "./components/ColorLegend.jsx";
 import KeyboardShortcuts from "./components/KeyboardShortcuts.jsx";
+import WorkerStatus from "./components/WorkerStatus.jsx";
 import "./App.css";
 
 export default function App() {
@@ -291,7 +292,10 @@ export default function App() {
       <Toolbar />
       <div className="footer-bar">
         <div className="footer-left">
-          <ColorModeSelector />
+          <div className="footer-left-stack">
+            <WorkerStatus />
+            <ColorModeSelector />
+          </div>
         </div>
         <div className="footer-center">
           <Timeline />

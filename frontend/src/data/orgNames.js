@@ -140,14 +140,40 @@ export const OWNER_NAMES = {
   ROSCOSMOS: "Roscosmos",
 };
 
+// Dynamic data fetched from the API (overrides hardcoded fallbacks)
+let _dynamicOwnerNames = {};
+let _dynamicStateNames = {};
+
+/** Fetch org data from backend and merge into dynamic lookups */
+export async function initOrgNames() {
+  try {
+    const resp = await fetch("/api/orgs");
+    if (!resp.ok) return;
+    const data = await resp.json();
+    for (const [code, org] of Object.entries(data)) {
+      if (org.name) {
+        _dynamicOwnerNames[code] = org.name;
+      }
+      if (org.country) {
+        _dynamicStateNames[org.country] = org.country;
+      }
+    }
+  } catch {
+    // Silently fall back to hardcoded data
+  }
+}
+
+// Kick off fetch on module load
+initOrgNames();
+
 /** Get a human-readable state/country name from a JSR code */
 export function getStateName(code) {
   if (!code) return "Unknown";
-  return STATE_NAMES[code] || code;
+  return _dynamicStateNames[code] || STATE_NAMES[code] || code;
 }
 
 /** Get a human-readable owner name from a JSR code */
 export function getOwnerName(code) {
   if (!code) return "Unknown";
-  return OWNER_NAMES[code] || code;
+  return _dynamicOwnerNames[code] || OWNER_NAMES[code] || code;
 }
