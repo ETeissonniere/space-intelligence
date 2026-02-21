@@ -80,10 +80,14 @@ export class Picker {
       if (pointHits.length > 0) {
         // Sort by distance to ray (closest to cursor), not distance to camera
         pointHits.sort((a, b) => (a.distanceToRay || 0) - (b.distanceToRay || 0));
-        const index = pointHits[0].index;
-        const id = this.currentView.getAsteroidIdAtIndex(index);
-        const name = this.currentView.getAsteroidNameAtIndex(index);
-        if (id) {
+        // Find the first hit that passes the filter (skip hidden asteroids)
+        const filterSet = this.currentView._filterSet;
+        for (const hit of pointHits) {
+          const index = hit.index;
+          const id = this.currentView.getAsteroidIdAtIndex(index);
+          if (!id) continue;
+          if (filterSet && !filterSet.has(id)) continue;
+          const name = this.currentView.getAsteroidNameAtIndex(index);
           const data = { id, name, type: "asteroid" };
           if (isClick) {
             this.onSelect(data);
