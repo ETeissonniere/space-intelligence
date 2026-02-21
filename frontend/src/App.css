@@ -524,7 +524,7 @@
   color: #bccdef;
   text-align: right;
   max-width: 60%;
-  word-break: break-all;
+  overflow-wrap: break-word;
   font-variant-numeric: tabular-nums;
 }
 
@@ -584,7 +584,7 @@
   font-size: 10px;
   color: #6688aa;
   white-space: pre-wrap;
-  word-break: break-all;
+  overflow-wrap: break-word;
   line-height: 1.7;
   background: rgba(0, 0, 0, 0.2);
   padding: 8px 10px;

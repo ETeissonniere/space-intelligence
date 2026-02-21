@@ -6,6 +6,7 @@ import {
   getSatellitePositions,
   getAsteroidElements,
   searchObjects,
+  getObject,
   getObjectTrajectory,
 } from "./api/client.js";
 import { SceneManager } from "./scene/SceneManager.js";
@@ -125,9 +126,15 @@ export default function App() {
 
     const fetchTrajectory = async () => {
       try {
+        // Ensure object detail is loaded so we know the type for orbit coloring
+        let objData = useStore.getState().selectedObject;
+        if (!objData || objData.id !== selectedObjectId) {
+          try {
+            objData = await getObject(selectedObjectId);
+          } catch { /* fall through */ }
+        }
         const data = await getObjectTrajectory(selectedObjectId);
         if (!sceneRef.current) return;
-        const objData = useStore.getState().selectedObject;
         const objectType = objData?.object_type || (data.type === "keplerian" ? "planet" : "satellite");
         if (data.type === "keplerian") {
           sceneRef.current.setKeplerianOrbit(data, objectType);
