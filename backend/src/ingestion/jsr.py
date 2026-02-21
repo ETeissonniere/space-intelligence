@@ -419,15 +419,14 @@ async def _ingest_psatcat(db: AsyncSession, client: httpx.AsyncClient):
                 existing.extra_data = existing_meta
                 existing.updated_at = now
                 enriched += 1
+            await db.commit()
         except Exception as e:
+            await db.rollback()
             logger.warning(f"Error enriching piece {piece}: {e}")
 
         processed += 1
         if processed % BATCH_SIZE == 0:
-            await db.commit()
             logger.info(f"JSR psatcat progress: {processed}/{len(rows)} processed, {enriched} enriched")
-
-    await db.commit()
     logger.info(f"JSR psatcat enrichment complete: {processed} processed, {enriched} enriched")
 
 
@@ -498,15 +497,14 @@ async def _ingest_launch_vehicles(db: AsyncSession, client: httpx.AsyncClient):
                 existing.extra_data = existing_meta
                 existing.updated_at = now
                 enriched += 1
+            await db.commit()
         except Exception as e:
+            await db.rollback()
             logger.warning(f"Error enriching launch vehicle for {intl_des}: {e}")
 
         processed += 1
         if processed % BATCH_SIZE == 0:
-            await db.commit()
             logger.info(f"JSR launchlog progress: {processed}/{len(launchlog_rows)} processed, {enriched} enriched")
-
-    await db.commit()
     logger.info(f"JSR launchlog enrichment complete: {processed} processed, {enriched} enriched")
 
 

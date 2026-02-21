@@ -60,7 +60,8 @@ async def ingest(db: AsyncSession):
                 "status": tx.get("status", ""),
             })
 
-    # Enrich objects
+    # Enrich objects — commit each update individually to avoid holding long
+    # locks that deadlock against other concurrent ingesters.
     enriched = 0
     processed = 0
     for norad_id, txs in by_norad.items():
@@ -72,14 +73,14 @@ async def ingest(db: AsyncSession):
                 meta["transmitters"] = txs
                 obj.extra_data = meta
                 obj.updated_at = now
+                await db.commit()
                 enriched += 1
         except Exception as e:
+            await db.rollback()
             logger.warning(f"Failed to enrich NORAD {norad_id}: {e}")
 
         processed += 1
         if processed % BATCH_SIZE == 0:
-            await db.commit()
             logger.info(f"SatNOGS progress: {processed}/{len(by_norad)} processed")
 
-    await db.commit()
     logger.info(f"SatNOGS ingestion complete: {enriched} satellites enriched with transmitter data")

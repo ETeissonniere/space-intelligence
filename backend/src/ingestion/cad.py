@@ -83,15 +83,15 @@ async def ingest(db: AsyncSession):
         obj.extra_data = meta
         obj.updated_at = now
 
-        total_matched += 1
-        batch_count += 1
-
-        if batch_count >= 2000:
+        try:
             await db.commit()
-            logger.info(f"CAD: committed batch of {batch_count} objects")
-            batch_count = 0
+        except Exception as e:
+            await db.rollback()
+            logger.warning(f"Failed to enrich CAD for {des}: {e}")
+            total_unmatched += 1
+            continue
 
-    await db.commit()
+        total_matched += 1
     logger.info(
         f"CAD ingestion complete: {total_matched} matched, {total_unmatched} unmatched"
     )

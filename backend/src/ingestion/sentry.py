@@ -106,13 +106,18 @@ async def ingest(db: AsyncSession):
 
         obj.extra_data = meta
         obj.updated_at = now
+
+        try:
+            await db.commit()
+        except Exception as e:
+            await db.rollback()
+            logger.warning(f"Failed to enrich Sentry for {des}: {e}")
+            continue
+
         matched += 1
 
         if (i + 1) % BATCH_SIZE == 0:
-            await db.commit()
             logger.info(f"Sentry: processed {i + 1}/{len(items)}, matched so far: {matched}")
-
-    await db.commit()
     logger.info(
         f"Sentry ingestion complete: {matched} matched, {unmatched} unmatched out of {len(items)} total"
     )

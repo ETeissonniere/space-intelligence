@@ -76,17 +76,16 @@ async def ingest(db: AsyncSession):
             existing_meta = dict(obj.extra_data) if obj.extra_data else {}
             existing_meta.update({"ops_status": ops_status})
             obj.extra_data = existing_meta
+            await db.commit()
             updated += 1
 
         except Exception as e:
+            await db.rollback()
             logger.warning(f"Error processing SATCAT record {rec.get('NORAD_CAT_ID', '?')}: {e}")
 
         processed += 1
         if processed % BATCH_SIZE == 0:
-            await db.commit()
             logger.info(f"SATCAT progress: {processed}/{len(rows)} processed, {updated} updated, {skipped} skipped")
-
-    await db.commit()
     logger.info(
         f"SATCAT operational status ingestion complete: {processed} processed, {updated} updated, {skipped} skipped"
     )
