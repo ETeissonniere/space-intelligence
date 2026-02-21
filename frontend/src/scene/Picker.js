@@ -113,7 +113,8 @@ export class Picker {
       const id = this.currentView.getSatelliteIdAtIndex(index);
       const name = this.currentView.getSatelliteNameAtIndex(index);
       if (id) {
-        const data = { id, name, type: "satellite" };
+        const objType = this.currentView.getSatelliteTypeAtIndex(index) || "satellite";
+        const data = { id, name, type: objType };
         if (isClick) {
           this.onSelect(data);
         } else {

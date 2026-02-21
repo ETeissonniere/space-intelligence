@@ -238,8 +238,13 @@ export class EarthOrbitView {
     this._highlightSprite.position.set(x, y, z);
     this._highlightSprite.visible = true;
 
-    // Update coverage cone
-    this._updateCoverageCone(x, y, z);
+    // Update coverage cone (only for actual satellites, not debris/rocket bodies)
+    const satType = this._filteredTypes ? this._filteredTypes[index] : null;
+    if (satType === "satellite") {
+      this._updateCoverageCone(x, y, z);
+    } else if (this._coverageCone) {
+      this._coverageCone.visible = false;
+    }
   }
 
   setSelectedSatellite(objectId) {
@@ -255,9 +260,14 @@ export class EarthOrbitView {
       if (this._selectedSatId && this._filteredIds) {
         const selIdx = this._filteredIds.indexOf(this._selectedSatId);
         if (selIdx >= 0) {
-          // Keep cone visible for selected sat, but clear hover highlight
+          // Keep cone visible for selected satellite, but clear hover highlight
           this._highlightedIndex = selIdx;
-          this._updateConeOnly(selIdx);
+          const selType = this._filteredTypes ? this._filteredTypes[selIdx] : null;
+          if (selType === "satellite") {
+            this._updateConeOnly(selIdx);
+          } else if (this._coverageCone) {
+            this._coverageCone.visible = false;
+          }
           return;
         }
       }
@@ -476,7 +486,10 @@ export class EarthOrbitView {
       const z = positions[idx * 3 + 2];
       this._highlightSprite.position.set(x, y, z);
       if (this._coverageCone && this._coverageCone.visible) {
-        this._updateCoverageCone(x, y, z);
+        const satType = this._filteredTypes ? this._filteredTypes[idx] : null;
+        if (satType === "satellite") {
+          this._updateCoverageCone(x, y, z);
+        }
       }
     }
   }
