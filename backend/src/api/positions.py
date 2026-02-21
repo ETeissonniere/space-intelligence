@@ -174,7 +174,6 @@ async def get_satellite_positions(
 
 @router.get("/positions/asteroids")
 async def get_asteroid_positions(
-    limit: int = Query(default=5000, le=50000),
     db: AsyncSession = Depends(get_db),
 ):
     q = (
@@ -199,7 +198,6 @@ async def get_asteroid_positions(
             OrbitalElement.semi_major_axis_au.isnot(None),
             OrbitalElement.eccentricity.isnot(None),
         )
-        .limit(limit)
     )
     rows = (await db.execute(q)).all()
 

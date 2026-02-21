@@ -34,8 +34,8 @@ export async function getSatellitePositions(time) {
   });
 }
 
-export async function getAsteroidElements(limit = 5000) {
-  return fetchJSON(`${BASE}/positions/asteroids`, { limit });
+export async function getAsteroidElements() {
+  return fetchJSON(`${BASE}/positions/asteroids`);
 }
 
 export async function searchObjects(query, limit = 20, filters = {}) {

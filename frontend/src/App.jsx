@@ -96,7 +96,7 @@ export default function App() {
         lastFetchRef.current.planets = Date.now();
 
         // Load asteroids and satellites in parallel
-        const bgLoads = [getAsteroidElements(10000).then(setAsteroidElements)];
+        const bgLoads = [getAsteroidElements().then(setAsteroidElements)];
         if (stats.by_type?.satellite || stats.by_type?.debris) {
           bgLoads.push(
             getSatellitePositions().then((sats) => {

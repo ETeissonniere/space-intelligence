@@ -153,9 +153,9 @@ export class SceneManager {
       this.solarView.show();
       this.camera.far = SOLAR_SCALE.farPlane;
       this.camera.near = 0.0001;
-      this._animateCamera(new THREE.Vector3(0, 3, SOLAR_SCALE.cameraDistance));
+      this._animateCamera(new THREE.Vector3(0, 5, SOLAR_SCALE.cameraDistance));
       this.controls.minDistance = 0.01;
-      this.controls.maxDistance = 150;
+      this.controls.maxDistance = 300;
     } else {
       this.solarView.hide();
       this.earthView.show();

@@ -15,6 +15,32 @@ const PLANET_ORBITS = {
   Pluto:    { a: 39.48, e: 0.2488, i: 17.16, omega: 113.76, Omega: 110.30, M0: 14.53,  n: 0.00397422 },
 };
 
+// Moon orbital data: radius in AU (visual, exaggerated for visibility), period in days
+// Radius is exaggerated so moons are visible at solar system scale
+const MOON_ORBITS = {
+  Moon:      { parent: "Earth",   r: 0.04,  period: 27.32,  incl: 5.14 },
+  Phobos:    { parent: "Mars",    r: 0.02,  period: 0.32,   incl: 1.08 },
+  Deimos:    { parent: "Mars",    r: 0.03,  period: 1.26,   incl: 1.79 },
+  Io:        { parent: "Jupiter", r: 0.06,  period: 1.77,   incl: 0.04 },
+  Europa:    { parent: "Jupiter", r: 0.08,  period: 3.55,   incl: 0.47 },
+  Ganymede:  { parent: "Jupiter", r: 0.10,  period: 7.15,   incl: 0.18 },
+  Callisto:  { parent: "Jupiter", r: 0.13,  period: 16.69,  incl: 0.19 },
+  Mimas:     { parent: "Saturn",  r: 0.05,  period: 0.94,   incl: 1.57 },
+  Enceladus: { parent: "Saturn",  r: 0.06,  period: 1.37,   incl: 0.02 },
+  Tethys:    { parent: "Saturn",  r: 0.07,  period: 1.89,   incl: 1.09 },
+  Dione:     { parent: "Saturn",  r: 0.08,  period: 2.74,   incl: 0.02 },
+  Rhea:      { parent: "Saturn",  r: 0.10,  period: 4.52,   incl: 0.35 },
+  Titan:     { parent: "Saturn",  r: 0.14,  period: 15.95,  incl: 0.33 },
+  Iapetus:   { parent: "Saturn",  r: 0.18,  period: 79.32,  incl: 7.49 },
+  Ariel:     { parent: "Uranus",  r: 0.05,  period: 2.52,   incl: 0.04 },
+  Umbriel:   { parent: "Uranus",  r: 0.06,  period: 4.14,   incl: 0.13 },
+  Titania:   { parent: "Uranus",  r: 0.08,  period: 8.71,   incl: 0.08 },
+  Oberon:    { parent: "Uranus",  r: 0.10,  period: 13.46,  incl: 0.07 },
+  Miranda:   { parent: "Uranus",  r: 0.03,  period: 1.41,   incl: 4.34 },
+  Triton:    { parent: "Neptune", r: 0.06,  period: 5.88,   incl: 156.9 },
+  Charon:    { parent: "Pluto",   r: 0.03,  period: 6.39,   incl: 0.08 },
+};
+
 export class SolarSystemView {
   constructor(scene) {
     this.group = new THREE.Group();
@@ -281,13 +307,13 @@ export class SolarSystemView {
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
 
     const mat = new THREE.PointsMaterial({
-      size: 0.015,
+      size: 0.035,
+      sizeAttenuation: true,
       map: getCircleTexture(),
       vertexColors: true,
       transparent: true,
       alphaTest: 0.5,
       opacity: 0.6,
-      sizeAttenuation: true,
     });
 
     this.asteroidPoints = new THREE.Points(geo, mat);
@@ -470,9 +496,29 @@ export class SolarSystemView {
       mesh.position.set(x, z, -y);
     }
 
-    // Sun stays at origin, Moon orbits handled separately if needed
+    // Sun stays at origin
     if (this.planetMeshes.Sun) {
       this.planetMeshes.Sun.position.set(0, 0, 0);
+    }
+
+    // Propagate moons around their parent planets
+    const dt = T - J2000_JD;
+    for (const [name, orb] of Object.entries(MOON_ORBITS)) {
+      const mesh = this.planetMeshes[name];
+      const parentMesh = this.planetMeshes[orb.parent];
+      if (!mesh || !parentMesh) continue;
+
+      const angle = ((dt / orb.period) * Math.PI * 2) % (Math.PI * 2);
+      const inclRad = orb.incl * DEG2RAD;
+      const x = Math.cos(angle) * orb.r;
+      const y = Math.sin(angle) * Math.sin(inclRad) * orb.r;
+      const z = Math.sin(angle) * Math.cos(inclRad) * orb.r;
+
+      mesh.position.set(
+        parentMesh.position.x + x,
+        parentMesh.position.y + y,
+        parentMesh.position.z + z
+      );
     }
   }
 
