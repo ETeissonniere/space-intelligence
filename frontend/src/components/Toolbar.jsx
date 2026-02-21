@@ -75,9 +75,13 @@ export default function Toolbar() {
     if (!hasFilters) setSearchFilterIds(null);
   };
 
-  const { searchFilterIds } = useStore();
+  const { searchFilterIds, satellitePositions } = useStore();
   const totalStr = stats ? stats.total_objects.toLocaleString() : "...";
   const filteredCount = searchFilterIds ? searchFilterIds.length : null;
+  const propagationFailed =
+    satellitePositions?.rows_fetched != null
+      ? satellitePositions.rows_fetched - satellitePositions.count
+      : 0;
 
   return (
     <div className="toolbar">
@@ -148,6 +152,17 @@ export default function Toolbar() {
             <span className="stats-count">{totalStr}</span>
             <span className="stats-label"> objects tracked</span>
           </>
+        )}
+        {propagationFailed > 0 && (
+          <span className="stats-failed">
+            {propagationFailed.toLocaleString()} failed
+            <span className="stats-failed-tooltip">
+              {propagationFailed.toLocaleString()} satellites could not be positioned.
+              Their TLE/OMM orbital elements are too stale or invalid
+              for SGP4 propagation. These objects exist in the database
+              but are hidden from the visualization.
+            </span>
+          </span>
         )}
       </div>
     </div>

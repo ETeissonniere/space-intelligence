@@ -10,6 +10,54 @@ async function fetchJSON(path, params = {}) {
   return resp.json();
 }
 
+const SAT_BATCH_SIZE = 5000;
+const ASTEROID_BATCH_SIZE = 10000;
+
+/**
+ * Merge two satellite position objects (parallel arrays).
+ */
+function mergeSatBatches(base, batch) {
+  if (!base) return batch;
+  return {
+    ...base,
+    count: base.count + batch.count,
+    rows_fetched: (base.rows_fetched || 0) + (batch.rows_fetched || 0),
+    ids: base.ids.concat(batch.ids),
+    names: base.names.concat(batch.names),
+    types: base.types.concat(batch.types),
+    countries: base.countries.concat(batch.countries),
+    launch_years: base.launch_years.concat(batch.launch_years),
+    mean_motions: base.mean_motions.concat(batch.mean_motions),
+    inclinations: base.inclinations.concat(batch.inclinations),
+    x: base.x.concat(batch.x),
+    y: base.y.concat(batch.y),
+    z: base.z.concat(batch.z),
+  };
+}
+
+/**
+ * Merge two asteroid element objects (parallel arrays).
+ */
+function mergeAsteroidBatches(base, batch) {
+  if (!base) return batch;
+  return {
+    ...base,
+    count: base.count + batch.count,
+    ids: base.ids.concat(batch.ids),
+    names: base.names.concat(batch.names),
+    types: base.types.concat(batch.types),
+    hazardous: base.hazardous.concat(batch.hazardous),
+    spectral_types: base.spectral_types.concat(batch.spectral_types),
+    a: base.a.concat(batch.a),
+    e: base.e.concat(batch.e),
+    i: base.i.concat(batch.i),
+    omega: base.omega.concat(batch.omega),
+    Omega: base.Omega.concat(batch.Omega),
+    M0: base.M0.concat(batch.M0),
+    epoch: base.epoch.concat(batch.epoch),
+  };
+}
+
 export async function getStats() {
   return fetchJSON(`${BASE}/stats`);
 }
@@ -28,14 +76,68 @@ export async function getPlanetPositions(time) {
   });
 }
 
-export async function getSatellitePositions(time) {
-  return fetchJSON(`${BASE}/positions/satellites`, {
-    time: time ? time.toISOString() : undefined,
-  });
+/**
+ * Fetch satellite positions in batches, calling onBatch(merged, loaded, total)
+ * after each batch so the UI can show progressive loading.
+ * Returns the fully merged result when done.
+ */
+export async function getSatellitePositions(time, onBatch) {
+  const params = { time: time ? time.toISOString() : undefined };
+
+  // No progress callback → single unbounded request (used by periodic refresh)
+  if (!onBatch) {
+    return fetchJSON(`${BASE}/positions/satellites`, params);
+  }
+
+  // With callback → fetch in batches for loading screen progress
+  let merged = null;
+  let offset = 0;
+
+  while (true) {
+    const batch = await fetchJSON(`${BASE}/positions/satellites`, {
+      ...params,
+      offset,
+      limit: SAT_BATCH_SIZE,
+    });
+
+    merged = mergeSatBatches(merged, batch);
+    onBatch(merged);
+
+    const fetched = batch.rows_fetched ?? batch.count;
+    if (fetched < SAT_BATCH_SIZE) break;
+    offset += SAT_BATCH_SIZE;
+  }
+
+  return merged;
 }
 
-export async function getAsteroidElements() {
-  return fetchJSON(`${BASE}/positions/asteroids`);
+/**
+ * Fetch asteroid elements in batches with progress callback.
+ */
+export async function getAsteroidElements(onBatch) {
+  // No progress callback → single unbounded request
+  if (!onBatch) {
+    return fetchJSON(`${BASE}/positions/asteroids`);
+  }
+
+  let merged = null;
+  let offset = 0;
+
+  while (true) {
+    const batch = await fetchJSON(`${BASE}/positions/asteroids`, {
+      offset,
+      limit: ASTEROID_BATCH_SIZE,
+    });
+
+    merged = mergeAsteroidBatches(merged, batch);
+    onBatch(merged);
+
+    const fetched = batch.rows_fetched ?? batch.count;
+    if (fetched < ASTEROID_BATCH_SIZE) break;
+    offset += ASTEROID_BATCH_SIZE;
+  }
+
+  return merged;
 }
 
 export async function searchObjects(query, limit = 20, filters = {}) {

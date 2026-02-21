@@ -9,6 +9,7 @@ import {
   getObject,
   getObjectTrajectory,
 } from "./api/client.js";
+import { getCached, setCache } from "./api/cache.js";
 import { SceneManager } from "./scene/SceneManager.js";
 import Toolbar from "./components/Toolbar.jsx";
 import Timeline from "./components/Timeline.jsx";
@@ -83,10 +84,38 @@ export default function App() {
     };
   }, []);
 
-  // Initial data load — keep loading screen until all data is ready.
+  // Initial data load — serve from IndexedDB cache if available, then refresh in background.
   useEffect(() => {
     async function load() {
       try {
+        // Check cache first for instant restore
+        const [cachedStats, cachedPlanets, cachedSats, cachedAsteroids] = await Promise.all([
+          getCached("stats"),
+          getCached("planets"),
+          getCached("satellites"),
+          getCached("asteroids"),
+        ]);
+
+        const hasCachedCore = cachedStats?.data && cachedPlanets?.data;
+        const hasCachedAll = hasCachedCore && cachedSats?.data && cachedAsteroids?.data;
+
+        // If we have a full cache, restore immediately and skip loading screen
+        if (hasCachedAll) {
+          setStats(cachedStats.data);
+          setPlanetPositions(cachedPlanets.data);
+          setSatellitePositions(cachedSats.data);
+          setAsteroidElements(cachedAsteroids.data);
+          lastFetchRef.current.planets = Date.now();
+          lastFetchRef.current.satellites = Date.now();
+          setLoading(false);
+
+          // If all cache entries are fresh, skip network fetch entirely
+          if (cachedStats.fresh && cachedPlanets.fresh && cachedSats.fresh && cachedAsteroids.fresh) {
+            return;
+          }
+        }
+
+        // Fetch fresh data (foreground if no cache, background if we restored from cache)
         const [stats, planets] = await Promise.all([
           getStats(),
           getPlanetPositions(),
@@ -94,15 +123,25 @@ export default function App() {
         setStats(stats);
         setPlanetPositions(planets);
         lastFetchRef.current.planets = Date.now();
+        setCache("stats", stats);
+        setCache("planets", planets);
 
-        // Load asteroids and satellites in parallel
-        const bgLoads = [getAsteroidElements().then(setAsteroidElements)];
+        // Load satellites and asteroids in parallel with per-batch progress
+        const bgLoads = [
+          getAsteroidElements(hasCachedAll ? null : (merged) => setAsteroidElements(merged))
+            .then((data) => {
+              setAsteroidElements(data);
+              setCache("asteroids", data);
+            }),
+        ];
         if (stats.by_type?.satellite || stats.by_type?.debris) {
           bgLoads.push(
-            getSatellitePositions().then((sats) => {
-              setSatellitePositions(sats);
-              lastFetchRef.current.satellites = Date.now();
-            })
+            getSatellitePositions(undefined, hasCachedAll ? null : (merged) => setSatellitePositions(merged))
+              .then((data) => {
+                setSatellitePositions(data);
+                setCache("satellites", data);
+                lastFetchRef.current.satellites = Date.now();
+              })
           );
         }
         await Promise.all(bgLoads);

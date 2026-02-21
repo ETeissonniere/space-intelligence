@@ -190,6 +190,40 @@
   color: #556688;
 }
 
+.stats-failed {
+  position: relative;
+  display: inline-block;
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(100, 140, 255, 0.15);
+  color: #886644;
+  font-size: 11px;
+  cursor: help;
+}
+
+.stats-failed-tooltip {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 280px;
+  padding: 10px 12px;
+  background: rgba(12, 14, 30, 0.95);
+  border: 1px solid rgba(100, 140, 255, 0.2);
+  border-radius: 6px;
+  color: #8899bb;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: normal;
+  z-index: 50;
+  pointer-events: none;
+  backdrop-filter: blur(12px);
+}
+
+.stats-failed:hover .stats-failed-tooltip {
+  display: block;
+}
+
 /* ============ Footer Bar ============ */
 .footer-bar {
   position: absolute;
@@ -776,10 +810,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(5, 5, 20, 0.97);
+  background: radial-gradient(ellipse at 50% 40%, #0a0e2a 0%, #04060f 70%);
   z-index: 100;
-  animation: fadeOut 0.5s ease forwards 0.2s;
+  animation: fadeOut 0.6s ease forwards;
   animation-play-state: paused;
+  overflow: hidden;
 }
 
 .loading-screen.fade-out {
@@ -790,16 +825,163 @@
   to { opacity: 0; pointer-events: none; }
 }
 
-.loading-screen h1 {
-  font-size: 36px;
-  margin-bottom: 16px;
-  background: linear-gradient(135deg, #4488ff, #88aaff, #aa88ff);
-  background-size: 200% 200%;
+/* --- Starfield layers --- */
+.ls-stars {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat;
+  pointer-events: none;
+}
+
+.ls-stars-1 {
+  background-image:
+    radial-gradient(1px 1px at 10% 15%, rgba(255,255,255,0.7), transparent),
+    radial-gradient(1px 1px at 25% 60%, rgba(255,255,255,0.5), transparent),
+    radial-gradient(1px 1px at 40% 30%, rgba(180,200,255,0.6), transparent),
+    radial-gradient(1px 1px at 55% 80%, rgba(255,255,255,0.4), transparent),
+    radial-gradient(1px 1px at 70% 20%, rgba(200,220,255,0.5), transparent),
+    radial-gradient(1px 1px at 85% 50%, rgba(255,255,255,0.6), transparent),
+    radial-gradient(1px 1px at 15% 75%, rgba(180,200,255,0.4), transparent),
+    radial-gradient(1px 1px at 60% 45%, rgba(255,255,255,0.3), transparent),
+    radial-gradient(1.5px 1.5px at 90% 10%, rgba(255,255,255,0.8), transparent),
+    radial-gradient(1px 1px at 5% 90%, rgba(200,220,255,0.5), transparent),
+    radial-gradient(1px 1px at 48% 12%, rgba(255,255,255,0.5), transparent),
+    radial-gradient(1.5px 1.5px at 33% 88%, rgba(180,200,255,0.6), transparent);
+  animation: starDrift 60s linear infinite;
+}
+
+.ls-stars-2 {
+  background-image:
+    radial-gradient(1px 1px at 20% 40%, rgba(255,255,255,0.3), transparent),
+    radial-gradient(1px 1px at 45% 70%, rgba(200,220,255,0.4), transparent),
+    radial-gradient(1.5px 1.5px at 75% 35%, rgba(255,255,255,0.5), transparent),
+    radial-gradient(1px 1px at 95% 65%, rgba(180,200,255,0.3), transparent),
+    radial-gradient(1px 1px at 30% 10%, rgba(255,255,255,0.4), transparent),
+    radial-gradient(1px 1px at 65% 90%, rgba(200,220,255,0.35), transparent),
+    radial-gradient(1px 1px at 8% 55%, rgba(255,255,255,0.4), transparent),
+    radial-gradient(1.5px 1.5px at 52% 25%, rgba(180,200,255,0.5), transparent);
+  animation: starDrift 90s linear infinite reverse;
+  opacity: 0.6;
+}
+
+@keyframes starDrift {
+  from { transform: translateY(0); }
+  to { transform: translateY(-20px); }
+}
+
+/* --- Orbital rings --- */
+.ls-orbits {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  margin-bottom: 32px;
+}
+
+.ls-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(100, 160, 255, 0.12);
+  top: 50%;
+  left: 50%;
+}
+
+.ls-ring-1 {
+  width: 100px;
+  height: 100px;
+  margin-top: -50px;
+  margin-left: -50px;
+  animation: orbit 4s linear infinite;
+}
+
+.ls-ring-2 {
+  width: 140px;
+  height: 140px;
+  margin-top: -70px;
+  margin-left: -70px;
+  animation: orbit 7s linear infinite reverse;
+  border-color: rgba(80, 200, 220, 0.1);
+}
+
+.ls-ring-3 {
+  width: 180px;
+  height: 180px;
+  margin-top: -90px;
+  margin-left: -90px;
+  animation: orbit 11s linear infinite;
+  border-color: rgba(140, 120, 255, 0.08);
+}
+
+.ls-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  top: -3px;
+  left: 50%;
+  margin-left: -3px;
+}
+
+.ls-ring-1 .ls-dot {
+  background: #4488ff;
+  box-shadow: 0 0 8px #4488ff, 0 0 16px rgba(68, 136, 255, 0.4);
+}
+
+.ls-ring-2 .ls-dot {
+  background: #40c8d8;
+  box-shadow: 0 0 8px #40c8d8, 0 0 16px rgba(64, 200, 216, 0.4);
+  width: 5px;
+  height: 5px;
+  top: -2.5px;
+  margin-left: -2.5px;
+}
+
+.ls-ring-3 .ls-dot {
+  background: #8878ff;
+  box-shadow: 0 0 8px #8878ff, 0 0 16px rgba(136, 120, 255, 0.4);
+  width: 4px;
+  height: 4px;
+  top: -2px;
+  margin-left: -2px;
+}
+
+@keyframes orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.ls-core {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  top: 50%;
+  left: 50%;
+  margin-top: -5px;
+  margin-left: -5px;
+  background: radial-gradient(circle, #6090ff 0%, #304080 70%, transparent 100%);
+  box-shadow: 0 0 12px rgba(80, 140, 255, 0.6), 0 0 24px rgba(80, 140, 255, 0.3);
+}
+
+/* --- Title --- */
+.ls-title {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, #4488ff 0%, #50d0e0 40%, #8878ff 80%, #4488ff 100%);
+  background-size: 300% 100%;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: gradientShift 3s ease infinite;
-  font-weight: 700;
-  letter-spacing: 2px;
+  animation: gradientShift 4s ease infinite;
+  margin-bottom: 6px;
+}
+
+.ls-tagline {
+  font-size: 12px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: rgba(100, 160, 200, 0.5);
+  margin-bottom: 28px;
 }
 
 @keyframes gradientShift {
@@ -807,6 +989,34 @@
   50% { background-position: 100% 50%; }
 }
 
+/* --- Progress bar --- */
+.ls-progress-track {
+  width: 240px;
+  height: 2px;
+  background: rgba(100, 160, 255, 0.1);
+  border-radius: 1px;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+
+.ls-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4488ff, #50d0e0);
+  border-radius: 1px;
+  transition: width 0.6s ease;
+  box-shadow: 0 0 8px rgba(68, 136, 255, 0.5);
+}
+
+.ls-progress-label {
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: rgba(100, 160, 200, 0.5);
+  margin-bottom: 20px;
+  min-height: 16px;
+  transition: color 0.3s ease;
+}
+
+/* --- Spinner (kept for secondary usage) --- */
 .loading-spinner {
   width: 40px;
   height: 40px;
@@ -826,17 +1036,11 @@
   to { transform: rotate(360deg); }
 }
 
-.loading-text {
-  margin-top: 16px;
-  color: #5566aa;
-  font-size: 14px;
-  letter-spacing: 0.3px;
-}
-
+/* --- Stats --- */
 .loading-stats {
   display: flex;
-  gap: 24px;
-  margin-top: 24px;
+  gap: 32px;
+  margin-top: 0;
 }
 
 .loading-stat {
@@ -844,8 +1048,12 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  opacity: 0.4;
-  transition: opacity 0.4s ease;
+  opacity: 0.3;
+  transition: opacity 0.5s ease;
+}
+
+.loading-stat.loading {
+  opacity: 0.7;
 }
 
 .loading-stat.done {
@@ -853,24 +1061,24 @@
 }
 
 .loading-stat-label {
-  font-size: 11px;
+  font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 1px;
-  color: #5566aa;
+  letter-spacing: 1.5px;
+  color: rgba(100, 160, 200, 0.6);
 }
 
 .loading-stat-count {
   font-size: 20px;
   font-weight: 600;
-  color: #88aaff;
+  color: #88bbff;
   font-variant-numeric: tabular-nums;
 }
 
 .loading-total {
   margin-top: 16px;
-  color: #445588;
-  font-size: 12px;
-  letter-spacing: 0.3px;
+  color: rgba(100, 140, 200, 0.4);
+  font-size: 11px;
+  letter-spacing: 1px;
 }
 
 /* ============ Filter Panel ============ */

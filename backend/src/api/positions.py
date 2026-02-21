@@ -56,6 +56,8 @@ async def get_planet_positions(
 @router.get("/positions/satellites")
 async def get_satellite_positions(
     time: datetime | None = None,
+    offset: int = Query(default=0, ge=0),
+    limit: int | None = Query(default=None, ge=1),
     db: AsyncSession = Depends(get_db),
 ):
     if time is None:
@@ -86,7 +88,11 @@ async def get_satellite_positions(
             OrbitalElement.is_current == True,
             OrbitalElement.mean_motion.isnot(None),
         )
+        .order_by(CelestialObject.id)
+        .offset(offset)
     )
+    if limit is not None:
+        q = q.limit(limit)
     rows = (await db.execute(q)).all()
 
     if not rows:
@@ -127,6 +133,7 @@ async def get_satellite_positions(
             "mean_anomaly_deg": row.mean_anomaly_deg,
         })
 
+    rows_fetched = len(ids)
     positions = propagate_omm_batch(elements, time)
 
     valid_ids = []
@@ -159,6 +166,7 @@ async def get_satellite_positions(
         "coordinate_frame": "eci_teme",
         "unit": "km",
         "count": len(valid_ids),
+        "rows_fetched": rows_fetched,
         "ids": valid_ids,
         "names": valid_names,
         "types": valid_types,
@@ -174,6 +182,8 @@ async def get_satellite_positions(
 
 @router.get("/positions/asteroids")
 async def get_asteroid_positions(
+    offset: int = Query(default=0, ge=0),
+    limit: int | None = Query(default=None, ge=1),
     db: AsyncSession = Depends(get_db),
 ):
     q = (
@@ -198,7 +208,11 @@ async def get_asteroid_positions(
             OrbitalElement.semi_major_axis_au.isnot(None),
             OrbitalElement.eccentricity.isnot(None),
         )
+        .order_by(CelestialObject.id)
+        .offset(offset)
     )
+    if limit is not None:
+        q = q.limit(limit)
     rows = (await db.execute(q)).all()
 
     ids = []
@@ -231,6 +245,7 @@ async def get_asteroid_positions(
 
     return {
         "count": len(ids),
+        "rows_fetched": len(ids),
         "ids": ids,
         "names": names_list,
         "types": types_list,
