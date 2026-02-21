@@ -6,7 +6,7 @@ import FilterPanel from "./FilterPanel.jsx";
 const isMac = navigator.platform.toUpperCase().indexOf("MAC") >= 0;
 
 export default function Toolbar() {
-  const { viewMode, setViewMode, stats, selectObject, setSearchFilterIds, activeFilters } =
+  const { viewMode, setViewMode, currentPage, setCurrentPage, stats, selectObject, setSearchFilterIds, activeFilters } =
     useStore();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -79,16 +79,22 @@ export default function Toolbar() {
     <div className="toolbar">
       <div className="view-toggle">
         <button
-          className={viewMode === "solar_system" ? "active" : ""}
+          className={viewMode === "solar_system" && currentPage === "visualization" ? "active" : ""}
           onClick={() => setViewMode("solar_system")}
         >
           Solar System
         </button>
         <button
-          className={viewMode === "earth_orbit" ? "active" : ""}
+          className={viewMode === "earth_orbit" && currentPage === "visualization" ? "active" : ""}
           onClick={() => setViewMode("earth_orbit")}
         >
           Earth Orbit
+        </button>
+        <button
+          className={currentPage === "insights" ? "active" : ""}
+          onClick={() => setCurrentPage(currentPage === "insights" ? "visualization" : "insights")}
+        >
+          Insights
         </button>
       </div>
 

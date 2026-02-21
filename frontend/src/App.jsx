@@ -19,6 +19,7 @@ import ColorModeSelector from "./components/ColorModeSelector.jsx";
 import ColorLegend from "./components/ColorLegend.jsx";
 import KeyboardShortcuts from "./components/KeyboardShortcuts.jsx";
 import WorkerStatus from "./components/WorkerStatus.jsx";
+import InsightsPage from "./components/InsightsPage.jsx";
 import "./App.css";
 
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
 
   const {
     viewMode,
+    currentPage,
     loading,
     selectedObjectId,
     searchFilterIds,
@@ -265,6 +267,9 @@ export default function App() {
         useStore.getState().setViewMode("solar_system");
       } else if (e.key === "2") {
         useStore.getState().setViewMode("earth_orbit");
+      } else if (e.key === "3") {
+        const state = useStore.getState();
+        state.setCurrentPage(state.currentPage === "insights" ? "visualization" : "insights");
       } else if (e.key === "?") {
         useStore.getState().toggleShortcutsVisible();
       }
@@ -297,28 +302,39 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
+  const isVisualization = currentPage === "visualization";
+
   return (
     <div className="app">
       {loading && <LoadingScreen />}
-      <canvas ref={canvasRef} className="scene-canvas" />
+      <canvas
+        ref={canvasRef}
+        className="scene-canvas"
+        style={{ display: isVisualization ? "block" : "none" }}
+      />
       <Toolbar />
-      <div className="footer-bar">
-        <div className="footer-left">
-          <div className="footer-left-stack">
-            <WorkerStatus />
-            <ColorModeSelector />
+      {isVisualization && (
+        <>
+          <div className="footer-bar">
+            <div className="footer-left">
+              <div className="footer-left-stack">
+                <WorkerStatus />
+                <ColorModeSelector />
+              </div>
+            </div>
+            <div className="footer-center">
+              <Timeline />
+              <KeyboardShortcuts />
+            </div>
+            <div className="footer-right">
+              <ColorLegend />
+            </div>
           </div>
-        </div>
-        <div className="footer-center">
-          <Timeline />
-          <KeyboardShortcuts />
-        </div>
-        <div className="footer-right">
-          <ColorLegend />
-        </div>
-      </div>
-      <HoverTooltip canvasRef={canvasRef} />
-      {selectedObjectId && <ObjectPanel />}
+          <HoverTooltip canvasRef={canvasRef} />
+          {selectedObjectId && <ObjectPanel />}
+        </>
+      )}
+      {currentPage === "insights" && <InsightsPage />}
     </div>
   );
 }

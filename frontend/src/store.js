@@ -3,7 +3,11 @@ import { create } from "zustand";
 export const useStore = create((set) => ({
   // View
   viewMode: "earth_orbit", // 'solar_system' | 'earth_orbit'
-  setViewMode: (mode) => set({ viewMode: mode, filterOptions: null }),
+  setViewMode: (mode) => set({ viewMode: mode, filterOptions: null, currentPage: "visualization" }),
+
+  // Page
+  currentPage: "visualization", // 'visualization' | 'insights'
+  setCurrentPage: (page) => set({ currentPage: page }),
 
   // Timeline
   currentTime: new Date(),

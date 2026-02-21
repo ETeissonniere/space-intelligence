@@ -53,3 +53,23 @@ export async function getObjectTrajectory(objectId, steps = 120) {
 export async function getWorkerStatus() {
   return fetchJSON(`${BASE}/worker/status`);
 }
+
+export async function getInsightsActivity(limit = 20) {
+  return fetchJSON(`${BASE}/insights/activity`, { limit });
+}
+
+export async function getInsightsFleet() {
+  return fetchJSON(`${BASE}/insights/fleet`);
+}
+
+export async function getInsightsRisks(limit = 20) {
+  return fetchJSON(`${BASE}/insights/risks`, { limit });
+}
+
+export async function getInsightsHealth() {
+  return fetchJSON(`${BASE}/insights/health`);
+}
+
+export async function getInsightsTrends(weeks = 12) {
+  return fetchJSON(`${BASE}/insights/trends`, { weeks });
+}
