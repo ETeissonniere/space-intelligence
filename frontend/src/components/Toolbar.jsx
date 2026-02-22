@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useStore } from "../store.js";
 import { searchObjects, getMatchingObjectIds } from "../api/client.js";
 import FilterPanel from "./FilterPanel.jsx";
@@ -11,7 +11,9 @@ export default function Toolbar() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [showResults, setShowResults] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const debounceRef = useRef(null);
+  const resultsListRef = useRef(null);
 
   const hasFilters = Object.values(activeFilters).some((v) => v);
 
@@ -61,11 +63,23 @@ export default function Toolbar() {
     };
   }, [query, activeFilters]);
 
+  // Reset highlighted index when results change
+  useEffect(() => {
+    setHighlightedIndex(-1);
+  }, [results]);
+
+  // Auto-scroll highlighted item into view
+  useEffect(() => {
+    if (highlightedIndex < 0 || !resultsListRef.current) return;
+    const items = resultsListRef.current.children;
+    if (items[highlightedIndex]) {
+      items[highlightedIndex].scrollIntoView({ block: "nearest" });
+    }
+  }, [highlightedIndex]);
+
   const handleSelect = (obj) => {
     selectObject(obj.id);
-    setQuery("");
     setShowResults(false);
-    if (!hasFilters) setSearchFilterIds(null);
   };
 
   const handleClear = () => {
@@ -121,6 +135,29 @@ export default function Toolbar() {
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => results.length > 0 && setShowResults(true)}
           onBlur={() => setTimeout(() => setShowResults(false), 200)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              if (!showResults && results.length > 0) setShowResults(true);
+              setHighlightedIndex((prev) =>
+                prev < results.length - 1 ? prev + 1 : 0
+              );
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              if (!showResults && results.length > 0) setShowResults(true);
+              setHighlightedIndex((prev) =>
+                prev > 0 ? prev - 1 : results.length - 1
+              );
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              if (highlightedIndex >= 0 && highlightedIndex < results.length) {
+                handleSelect(results[highlightedIndex]);
+              }
+            } else if (e.key === "Escape") {
+              setShowResults(false);
+              setHighlightedIndex(-1);
+            }
+          }}
         />
         {query && (
           <button className="search-clear" onClick={handleClear}>
@@ -128,12 +165,13 @@ export default function Toolbar() {
           </button>
         )}
         {showResults && results.length > 0 && (
-          <div className="search-results">
-            {results.map((obj) => (
+          <div className="search-results" ref={resultsListRef}>
+            {results.map((obj, idx) => (
               <div
                 key={obj.id}
-                className="search-result-item"
+                className={`search-result-item${idx === highlightedIndex ? " highlighted" : ""}`}
                 onMouseDown={() => handleSelect(obj)}
+                onMouseEnter={() => setHighlightedIndex(idx)}
               >
                 <span className="search-result-name">{obj.name}</span>
                 <span className="search-result-type">

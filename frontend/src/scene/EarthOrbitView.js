@@ -286,8 +286,13 @@ export class EarthOrbitView {
 
   highlightById(objectId) {
     if (!this._filteredIds || !objectId) {
-      // Clear hover highlight and hover cone; selected cone stays independent
-      this.highlightSatellite(-1);
+      // No hover target — fall back to selected satellite reticle if one exists
+      if (this._selectedSatId) {
+        const selIdx = this._filteredIds ? this._filteredIds.indexOf(this._selectedSatId) : -1;
+        this.highlightSatellite(selIdx);
+      } else {
+        this.highlightSatellite(-1);
+      }
       return;
     }
     const idx = this._filteredIds.indexOf(objectId);
@@ -529,6 +534,18 @@ export class EarthOrbitView {
 
   hide() {
     this.group.visible = false;
+  }
+
+  getObjectPosition(objectId) {
+    if (!this._filteredIds || !this.satellitePoints) return null;
+    const idx = this._filteredIds.indexOf(objectId);
+    if (idx < 0) return null;
+    const positions = this.satellitePoints.geometry.attributes.position.array;
+    return new THREE.Vector3(
+      positions[idx * 3],
+      positions[idx * 3 + 1],
+      positions[idx * 3 + 2]
+    );
   }
 
   getEarthMesh() {

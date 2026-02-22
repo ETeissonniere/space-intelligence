@@ -136,6 +136,16 @@ export class SceneManager {
     this.earthView.setSelectedSatellite(objectId);
   }
 
+  focusOnObject(objectId) {
+    if (!objectId) return;
+    if (this.activeView === "earth_orbit") {
+      const pos = this.earthView.getObjectPosition(objectId);
+      if (!pos) return;
+      this._focusTarget = pos.clone();
+      this._focusProgress = 0;
+    }
+  }
+
   clearSelectedOrbit() {
     this.orbitRenderer.clearSelected();
   }
@@ -188,6 +198,20 @@ export class SceneManager {
 
   update(time, data) {
     this.controls.update();
+
+    // Smooth camera pan to focused object
+    if (this._focusTarget && this._focusProgress < 1) {
+      this._focusProgress = Math.min(1, this._focusProgress + 1 / 30);
+      const t = this._focusProgress;
+      // Ease-out cubic
+      const ease = 1 - Math.pow(1 - t, 3);
+      this.controls.target.lerp(this._focusTarget, ease);
+      if (this._focusProgress >= 1) {
+        this.controls.target.copy(this._focusTarget);
+        this._focusTarget = null;
+      }
+    }
+
     if (this.activeView === "solar_system") {
       this.solarView.update(time, data.planetPositions, data.asteroidElements, data.probePositions);
     } else {

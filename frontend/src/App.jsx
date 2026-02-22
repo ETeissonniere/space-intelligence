@@ -170,6 +170,9 @@ export default function App() {
   useEffect(() => {
     if (sceneRef.current) {
       sceneRef.current.setSelectedSatellite(selectedObjectId || null);
+      if (selectedObjectId) {
+        sceneRef.current.focusOnObject(selectedObjectId);
+      }
     }
     if (!selectedObjectId || !sceneRef.current) {
       if (sceneRef.current) sceneRef.current.clearSelectedOrbit();
