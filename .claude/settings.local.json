@@ -17,7 +17,19 @@
       "Bash(wc:*)",
       "Bash(git init:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:naif.jpl.nasa.gov)",
+      "WebFetch(domain:astroquery.readthedocs.io)",
+      "WebFetch(domain:eyes.nasa.gov)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:liu.diva-portal.org)",
+      "Bash(git -C /Users/eliottteissonniere/Developer/satdb-claude log --oneline -5)",
+      "Bash(ls:*)",
+      "Bash(docker-compose:*)",
+      "Bash(docker run:*)",
+      "Bash(npm run build:*)"
     ]
   }
 }
