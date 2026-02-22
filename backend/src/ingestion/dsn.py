@@ -5,9 +5,8 @@ from datetime import datetime, timezone
 from defusedxml import ElementTree
 
 import httpx
-from redis.asyncio import Redis
 
-from src.config import settings
+from src.cache import redis_client
 from src.ingestion.status import set_status
 
 logger = logging.getLogger(__name__)
@@ -142,11 +141,10 @@ def parse_dsn_xml(xml_text: str) -> dict:
     return {"stations": stations, "spacecraft": spacecraft_index}
 
 
-async def poll_dsn_loop():
+async def poll_dsn_loop(shutdown_event: asyncio.Event | None = None):
     """Continuously poll DSN XML feed and store in Redis."""
     logger.info("Starting DSN feed poller")
     await set_status("dsn", "running", "Starting DSN feed poller...")
-    redis = Redis.from_url(settings.redis_url, decode_responses=True)
 
     async with httpx.AsyncClient() as client:
         while True:
@@ -160,13 +158,13 @@ async def poll_dsn_loop():
                         "stations": data["stations"],
                         "updated_at": now_iso,
                     })
-                    await redis.set("satdb:dsn:status:stations", stations_payload, ex=60)
+                    await redis_client.set("satdb:dsn:status:stations", stations_payload, ex=60)
 
                     spacecraft_payload = json.dumps({
                         "spacecraft": data["spacecraft"],
                         "updated_at": now_iso,
                     })
-                    await redis.set("satdb:dsn:status:spacecraft", spacecraft_payload, ex=60)
+                    await redis_client.set("satdb:dsn:status:spacecraft", spacecraft_payload, ex=60)
 
                     n_sc = len(data['spacecraft'])
                     n_st = len(data['stations'])
@@ -176,4 +174,11 @@ async def poll_dsn_loop():
                 logger.error(f"DSN poll error: {e}")
                 await set_status("dsn", "failed", str(e))
 
-            await asyncio.sleep(10)
+            if shutdown_event:
+                try:
+                    await asyncio.wait_for(shutdown_event.wait(), timeout=10)
+                    break
+                except asyncio.TimeoutError:
+                    pass
+            else:
+                await asyncio.sleep(10)
