@@ -8,7 +8,6 @@ from src.database import async_session
 from src.ingestion import cad, celestrak, dsn, horizons, jsr, neows, orgs, satcat_status, satnogs, sbdb, sentry
 from src.ingestion.status import set_status
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
 
@@ -70,7 +69,7 @@ async def tracked(name: str, coro, label: str):
         await coro
         await set_status(name, "completed", f"{label} ingestion complete")
     except Exception as e:
-        await set_status(name, "failed", str(e))
+        await set_status(name, "failed", f"{type(e).__name__}: ingestion failed")
         raise
 
 
@@ -79,7 +78,7 @@ async def _safe(name: str, coro, label: str):
     try:
         await tracked(name, coro, label)
     except Exception as e:
-        logger.error(f"{label} failed: {e}")
+        logger.exception("%s ingestion failed", label)
 
 
 async def initial_load():

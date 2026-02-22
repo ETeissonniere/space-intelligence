@@ -1,11 +1,14 @@
 from pydantic_settings import BaseSettings
 
+from src.logging_config import setup_logging
+
 
 class Settings(BaseSettings):
     database_url: str
     redis_url: str
     nasa_api_key: str = "DEMO_KEY"
     cors_origins: str = "http://localhost:5173"
+    log_level: str = "INFO"
     skyfield_data_dir: str = "/app/skyfield_data"
 
     celestrak_interval_hours: int = 6
@@ -24,3 +27,4 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+setup_logging(settings.log_level)

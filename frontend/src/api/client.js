@@ -1,13 +1,40 @@
 const BASE = "/api";
+const TIMEOUT_MS = 30_000;
+const MAX_RETRIES = 3;
+const BACKOFF_MS = [1000, 2000, 4000];
 
 async function fetchJSON(path, params = {}) {
   const url = new URL(path, window.location.origin);
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null) url.searchParams.set(k, v);
   }
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error(`API ${resp.status}: ${resp.statusText}`);
-  return resp.json();
+
+  let lastError;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      const resp = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!resp.ok) {
+        if (resp.status >= 400 && resp.status < 500) {
+          throw new Error(`API ${resp.status}: ${resp.statusText}`);
+        }
+        throw new Error(`API ${resp.status}: ${resp.statusText}`);
+      }
+      return resp.json();
+    } catch (err) {
+      clearTimeout(timer);
+      lastError = err;
+      // Don't retry client errors (4xx) — they were thrown above and won't reach here
+      // unless it's a network/timeout error, which we should retry
+      if (err.message?.startsWith("API 4")) throw err;
+      if (attempt < MAX_RETRIES) {
+        await new Promise((r) => setTimeout(r, BACKOFF_MS[attempt]));
+      }
+    }
+  }
+  throw lastError;
 }
 
 const SAT_BATCH_SIZE = 5000;
