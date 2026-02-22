@@ -73,6 +73,31 @@ export class Picker {
       return;
     }
 
+    // Check probe sprites
+    const probeSprites = this.currentView.getProbeSprites ? this.currentView.getProbeSprites() : [];
+    if (probeSprites.length > 0) {
+      const probeHits = this.raycaster.intersectObjects(probeSprites, false);
+      if (probeHits.length > 0) {
+        // Sort by distance to ray
+        probeHits.sort((a, b) => (a.distanceToRay || a.distance || 0) - (b.distanceToRay || b.distance || 0));
+        const hit = probeHits[0].object;
+        const id = hit.userData?.id;
+        const name = hit.userData?.name;
+        if (id) {
+          const filterSet = this.currentView._filterSet;
+          if (!filterSet || filterSet.has(id)) {
+            const data = { id, name, type: "probe" };
+            if (isClick) {
+              this.onSelect(data);
+            } else {
+              this._emitHover(data);
+            }
+            return;
+          }
+        }
+      }
+    }
+
     // Check asteroid points
     const asteroidPoints = this.currentView.asteroidPoints;
     if (asteroidPoints) {

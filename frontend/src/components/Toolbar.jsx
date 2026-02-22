@@ -6,7 +6,7 @@ import FilterPanel from "./FilterPanel.jsx";
 const isMac = navigator.platform.toUpperCase().indexOf("MAC") >= 0;
 
 export default function Toolbar() {
-  const { viewMode, setViewMode, currentPage, setCurrentPage, stats, selectObject, setSearchFilterIds, activeFilters } =
+  const { viewMode, setViewMode, currentPage, setCurrentPage, stats, selectObject, setSearchFilterIds, activeFilters, dsnOverviewVisible, toggleDsnOverview } =
     useStore();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -103,6 +103,12 @@ export default function Toolbar() {
           onClick={() => setCurrentPage(currentPage === "insights" ? "visualization" : "insights")}
         >
           Insights
+        </button>
+        <button
+          className={dsnOverviewVisible ? "active" : ""}
+          onClick={() => toggleDsnOverview()}
+        >
+          DSN
         </button>
       </div>
 

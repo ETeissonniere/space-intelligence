@@ -179,3 +179,21 @@ export async function getInsightsHealth() {
 export async function getInsightsTrends(weeks = 12) {
   return fetchJSON(`${BASE}/insights/trends`, { weeks });
 }
+
+export async function getProbePositions(time) {
+  return fetchJSON(`${BASE}/positions/probes`, {
+    time: time ? time.toISOString() : undefined,
+  });
+}
+
+export async function getDsnStatus() {
+  return fetchJSON(`${BASE}/dsn/status`);
+}
+
+export async function getDsnSpacecraft() {
+  return fetchJSON(`${BASE}/dsn/status/spacecraft`);
+}
+
+export async function getDsnObjectStatus(objectId) {
+  return fetchJSON(`${BASE}/dsn/status/object/${objectId}`);
+}

@@ -9,6 +9,8 @@ const SHORTCUTS = [
   { keys: "Space", action: "Play / Pause" },
   { keys: "1", action: "Solar System view" },
   { keys: "2", action: "Earth Orbit view" },
+  { keys: "3", action: "Insights" },
+  { keys: "4", action: "DSN overview" },
   { keys: "Esc", action: "Deselect" },
   { keys: "?", action: "Toggle shortcuts" },
 ];

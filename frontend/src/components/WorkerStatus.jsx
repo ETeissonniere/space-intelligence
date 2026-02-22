@@ -13,6 +13,7 @@ const INGESTER_LABELS = {
   sentry: "Sentry",
 
   satnogs: "SatNOGS",
+  dsn: "DSN Feed",
 };
 
 function StateIndicator({ state }) {

@@ -9,6 +9,7 @@ const ORBIT_COLORS = {
   asteroid:    { selected: 0xccbb77, hover: 0xddcc99 },
   comet:       { selected: 0x55dddd, hover: 0x88eeee },
   planet:      { selected: 0x4499ff, hover: 0x77bbff },
+  probe:       { selected: 0x55ff88, hover: 0x88ffaa },
   default:     { selected: 0x44aaff, hover: 0x88ccff },
 };
 
@@ -113,6 +114,46 @@ export class OrbitRenderer {
     }
   }
 
+  /**
+   * Show ephemeris path for selected probe (heliocentric, open path - not closed).
+   */
+  setSelectedEphemerisPath(trajectory, objectId) {
+    this._removeLine("selected");
+    this.selectedId = objectId;
+
+    if (!trajectory || trajectory.count === 0) return;
+
+    const color = this._getColor("probe", false);
+    const line = this._createEphemerisPathLine(trajectory, {
+      color,
+      opacity: 0.5,
+    });
+    if (line) {
+      this.selectedLine = line;
+      this.scene.add(line);
+    }
+  }
+
+  /**
+   * Show ephemeris path for hovered probe.
+   */
+  setHoverEphemerisPath(trajectory, objectId) {
+    this._removeLine("hover");
+    this.hoverId = objectId;
+
+    if (!trajectory || trajectory.count === 0) return;
+
+    const color = this._getColor("probe", true);
+    const line = this._createEphemerisPathLine(trajectory, {
+      color,
+      opacity: 0.25,
+    });
+    if (line) {
+      this.hoverLine = line;
+      this.scene.add(line);
+    }
+  }
+
   clearSelected() {
     this._removeLine("selected");
     this.selectedId = null;
@@ -202,6 +243,36 @@ export class OrbitRenderer {
       // Scene coordinates (AU in solar system view)
       points.push(new THREE.Vector3(px, pz, -py));
     }
+
+    const geometry = new THREE.BufferGeometry().setFromPoints(points);
+    const material = new THREE.LineBasicMaterial({
+      color: style.color,
+      transparent: true,
+      opacity: style.opacity,
+      depthWrite: false,
+      depthTest: false,
+    });
+
+    const line = new THREE.Line(geometry, material);
+    line.renderOrder = 999;
+    return line;
+  }
+
+  _createEphemerisPathLine(trajectory, style) {
+    const points = [];
+    const scale = SOLAR_SCALE.distanceFactor; // km -> AU (scene units)
+
+    for (let i = 0; i < trajectory.count; i++) {
+      // Heliocentric ecliptic J2000 km -> scene coordinates
+      const x = trajectory.x[i] * scale;
+      const y = trajectory.z[i] * scale;  // ecliptic z -> scene y
+      const z = -trajectory.y[i] * scale;  // ecliptic y -> scene -z
+      points.push(new THREE.Vector3(x, y, z));
+    }
+
+    if (points.length < 2) return null;
+
+    // Do NOT close the loop - escape trajectories are open paths
 
     const geometry = new THREE.BufferGeometry().setFromPoints(points);
     const material = new THREE.LineBasicMaterial({

@@ -64,6 +64,14 @@ export const useStore = create((set) => ({
   setAsteroidElements: (d) => set({ asteroidElements: d }),
   setStats: (d) => set({ stats: d }),
 
+  // Probes
+  probePositions: null,
+  setProbePositions: (d) => set({ probePositions: d }),
+
+  // DSN Overview
+  dsnOverviewVisible: false,
+  toggleDsnOverview: () => set((s) => ({ dsnOverviewVisible: !s.dsnOverviewVisible })),
+
   // UI
   loading: true,
   setLoading: (v) => set({ loading: v }),

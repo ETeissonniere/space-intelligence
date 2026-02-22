@@ -5,7 +5,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from src.config import settings
 from src.database import async_session
-from src.ingestion import cad, celestrak, horizons, jsr, neows, orgs, satcat_status, satnogs, sbdb, sentry
+from src.ingestion import cad, celestrak, dsn, horizons, jsr, neows, orgs, satcat_status, satnogs, sbdb, sentry
 from src.ingestion.status import set_status
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -129,6 +129,8 @@ async def main():
 
     scheduler.add_job(lambda: _safe("satnogs", run_satnogs(), "SatNOGS"), "interval", hours=settings.satnogs_interval_hours)
     scheduler.start()
+
+    asyncio.create_task(dsn.poll_dsn_loop())
 
     logger.info("Scheduler started, waiting...")
     await asyncio.Event().wait()

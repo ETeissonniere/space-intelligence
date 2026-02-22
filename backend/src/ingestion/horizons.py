@@ -48,6 +48,26 @@ TARGETS = [
     ("901", "Charon", "moon", 606.0),
 ]
 
+DSN_NAMES = {
+    "-31": "VGR1",
+    "-32": "VGR2",
+    "-98": "NHPC",
+    "-170": "JWST",
+    "-96": "SPP",
+    "-61": "JNO",
+    "-49": "LUCY",
+    "-144": "SOLO",
+    "-121": "BEPI",
+    "-168": "M20",
+    "-76": "MSL",
+    "-74": "MRO",
+    "-202": "MVN",
+    "-64": "ORX",
+    "-159": "ECLI",
+    "-255": "PSYC",
+    "-28": "JUIC",
+}
+
 VECTOR_RE = re.compile(
     r"^\s*([\d.E+\-]+)\s*=\s*([XYZR])\s*=\s*([\d.E+\- ]+)\s*([XYZR])\s*=\s*([\d.E+\- ]+)\s*([XYZR])\s*=",
     re.MULTILINE,
@@ -98,6 +118,33 @@ def parse_vectors(result_text: str) -> list[dict]:
         positions.append(current)
 
     return positions
+
+
+def parse_spacecraft_table(text: str) -> list[dict]:
+    """Parse the spacecraft table returned by Horizons COMMAND='spacecraft'."""
+    results = []
+    # Match lines like: "  -31  Voyager 1 (VGR1) Spacecraft" or "  -32    Voyager 2 ..."
+    # The table has columns: ID# and Name, with negative integer IDs
+    for match in re.finditer(r"^\s*(-\d+)\s+(.+?)$", text, re.MULTILINE):
+        jpl_id = match.group(1).strip()
+        name = match.group(2).strip()
+        if name:
+            results.append({"jpl_id": jpl_id, "name": name})
+    return results
+
+
+async def fetch_spacecraft_list(client: httpx.AsyncClient) -> list[dict]:
+    """Dynamically discover all spacecraft available in JPL Horizons."""
+    try:
+        resp = await client.get(HORIZONS_URL, params={
+            "format": "text",
+            "COMMAND": "'spacecraft'",
+        }, timeout=30)
+        resp.raise_for_status()
+        return parse_spacecraft_table(resp.text)
+    except Exception as e:
+        logger.warning(f"Failed to fetch spacecraft list: {e}")
+        return []
 
 
 async def fetch_body(client: httpx.AsyncClient, jpl_id: str, start: str, stop: str) -> str | None:
@@ -207,6 +254,84 @@ async def ingest(db: AsyncSession):
 
             await db.commit()
             # Rate limit: 1 request per second
+            await asyncio.sleep(1)
+
+        # --- Probe ingestion ---
+        logger.info("Fetching spacecraft list from Horizons")
+        spacecraft = await fetch_spacecraft_list(client)
+        logger.info(f"Discovered {len(spacecraft)} spacecraft from Horizons")
+        await asyncio.sleep(1)
+
+        for sc in spacecraft:
+            sc_id = sc["jpl_id"]
+            sc_name = sc["name"]
+
+            extra = {}
+            if sc_id in DSN_NAMES:
+                extra["dsn_name"] = DSN_NAMES[sc_id]
+
+            existing = await db.execute(
+                select(CelestialObject).where(
+                    CelestialObject.jpl_id == sc_id,
+                    CelestialObject.source == "jpl_horizons",
+                )
+            )
+            obj = existing.scalar_one_or_none()
+            if obj:
+                obj.updated_at = now
+                obj.object_type = "probe"
+                if extra:
+                    obj.extra_data = {**(obj.extra_data or {}), **extra}
+            else:
+                obj = CelestialObject(
+                    jpl_id=sc_id,
+                    name=sc_name,
+                    object_type="probe",
+                    source="jpl_horizons",
+                    extra_data=extra,
+                    updated_at=now,
+                )
+                db.add(obj)
+                await db.flush()
+
+            result_text = await fetch_body(client, sc_id, start, stop)
+            if not result_text:
+                await asyncio.sleep(1)
+                continue
+
+            positions = parse_vectors(result_text)
+            logger.info(f"Horizons probe {sc_name} ({sc_id}): parsed {len(positions)} positions")
+
+            for pos in positions:
+                if "x" not in pos or "y" not in pos or "z" not in pos:
+                    continue
+
+                jd = pos.get("jd", 0)
+                ts = datetime(2000, 1, 1, 12, 0, 0, tzinfo=timezone.utc) + timedelta(days=jd - 2451545.0)
+
+                eph_stmt = insert(EphemerisCache).values(
+                    object_id=obj.id,
+                    timestamp=ts,
+                    x=pos["x"],
+                    y=pos["y"],
+                    z=pos["z"],
+                    vx=pos.get("vx"),
+                    vy=pos.get("vy"),
+                    vz=pos.get("vz"),
+                ).on_conflict_do_update(
+                    constraint="uq_object_time",
+                    set_={
+                        "x": pos["x"],
+                        "y": pos["y"],
+                        "z": pos["z"],
+                        "vx": pos.get("vx"),
+                        "vy": pos.get("vy"),
+                        "vz": pos.get("vz"),
+                    },
+                )
+                await db.execute(eph_stmt)
+
+            await db.commit()
             await asyncio.sleep(1)
 
     logger.info("JPL Horizons ingestion complete")

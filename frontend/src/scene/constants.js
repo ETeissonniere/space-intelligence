@@ -114,6 +114,7 @@ export const SOLAR_TYPE_COLORS = {
   asteroid:   [0.6, 0.55, 0.4],
   comet:      [0.3, 0.8, 0.8],
   hazardous:  [1.0, 0.25, 0.15],
+  probe:      [0.3, 1.0, 0.5],
   unknown:    [0.5, 0.5, 0.5],
 };
 
@@ -168,6 +169,7 @@ export const SOLAR_COLOR_MODES = {
       { key: "asteroid", label: "Asteroid", color: SOLAR_TYPE_COLORS.asteroid },
       { key: "hazardous", label: "Hazardous", color: SOLAR_TYPE_COLORS.hazardous },
       { key: "comet", label: "Comet", color: SOLAR_TYPE_COLORS.comet },
+      { key: "probe", label: "Probe", color: SOLAR_TYPE_COLORS.probe },
     ],
   },
   composition: {
@@ -257,4 +259,36 @@ export function getCircleTexture() {
   ctx.fill();
   _circleTexture = new THREE.CanvasTexture(canvas);
   return _circleTexture;
+}
+
+let _diamondTexture = null;
+export function getDiamondTexture() {
+  if (_diamondTexture) return _diamondTexture;
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size / 2 - 4;
+
+  // Diamond shape (rotated square)
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.lineTo(cx + r, cy);
+  ctx.lineTo(cx, cy + r);
+  ctx.lineTo(cx - r, cy);
+  ctx.closePath();
+
+  // Green glow gradient
+  const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+  gradient.addColorStop(0, "rgba(80, 255, 130, 1.0)");
+  gradient.addColorStop(0.5, "rgba(60, 220, 100, 0.8)");
+  gradient.addColorStop(1, "rgba(40, 180, 80, 0.0)");
+  ctx.fillStyle = gradient;
+  ctx.fill();
+
+  _diamondTexture = new THREE.CanvasTexture(canvas);
+  return _diamondTexture;
 }

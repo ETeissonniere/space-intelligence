@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useStore } from "../store.js";
-import { getObject } from "../api/client.js";
+import { getObject, getDsnObjectStatus } from "../api/client.js";
 import { getStateName, getOwnerName } from "../data/orgNames.js";
 import { formatDiscipline } from "../data/disciplineLabels.js";
 import { getComposition } from "../data/spectralTypes.js";
 
-const TABS = ["Overview", "Orbit", "Details"];
+const TABS = ["Overview", "Orbit", "DSN", "Details"];
 
 const SOURCE_LABELS = {
   celestrak: "CelesTrak",
@@ -29,14 +29,31 @@ const OPS_STATUS_LABELS = {
 export default function ObjectPanel() {
   const { selectedObjectId, selectedObject, setSelectedObjectData, clearSelection } = useStore();
   const [activeTab, setActiveTab] = useState("Overview");
+  const [dsnStatus, setDsnStatus] = useState(null);
 
   useEffect(() => {
     if (!selectedObjectId) return;
     setActiveTab("Overview");
+    setDsnStatus(null);
     getObject(selectedObjectId)
       .then(setSelectedObjectData)
       .catch((e) => console.warn("Failed to load object:", e));
   }, [selectedObjectId]);
+
+  useEffect(() => {
+    if (!selectedObject || selectedObject.object_type !== "probe") return;
+    if (activeTab !== "DSN") return;
+
+    let cancelled = false;
+    const fetchDsn = () => {
+      getDsnObjectStatus(selectedObject.id)
+        .then((d) => { if (!cancelled) setDsnStatus(d); })
+        .catch(() => {});
+    };
+    fetchDsn();
+    const interval = setInterval(fetchDsn, 10000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, [selectedObject, activeTab]);
 
   if (!selectedObject) {
     return (
@@ -57,6 +74,7 @@ export default function ObjectPanel() {
   const obj = selectedObject;
   const elem = obj.current_elements;
   const meta = obj.metadata || {};
+  const isProbe = obj.object_type === "probe";
   const hasOrbitData = !!(elem);
   const hasDetails = !!(meta.owner || meta.manufacturer || meta.state || meta.country ||
     meta.ops_status || meta.close_approaches?.length || meta.transmitters?.length);
@@ -82,6 +100,7 @@ export default function ObjectPanel() {
         {TABS.map((tab) => {
           if (tab === "Orbit" && !hasOrbitData) return null;
           if (tab === "Details" && !hasDetails) return null;
+          if (tab === "DSN" && !isProbe) return null;
           return (
             <button
               key={tab}
@@ -328,8 +347,26 @@ export default function ObjectPanel() {
               </div>
             )}
 
+            {isProbe && dsnStatus && dsnStatus.active && (
+              <div className="object-panel-section">
+                <h3>Radio Communications <SourceBadge name="DSN Now" /></h3>
+                {dsnStatus.signals && dsnStatus.signals.map((sig, i) => (
+                  <div key={i} className="transmitter-item">
+                    <div className="tx-description">
+                      {sig.direction === "down" ? "\u2193" : "\u2191"} {sig.band || "Unknown"}-band
+                    </div>
+                    {sig.data_rate && <div className="tx-detail">Data rate: {formatDataRate(sig.data_rate)}</div>}
+                    {sig.frequency && <div className="tx-detail">Frequency: {(sig.frequency / 1e6).toFixed(3)} MHz</div>}
+                  </div>
+                ))}
+              </div>
+            )}
 
           </>
+        )}
+
+        {activeTab === "DSN" && isProbe && (
+          <DsnTab status={dsnStatus} />
         )}
       </div>
     </div>
@@ -364,6 +401,124 @@ function Row({ label, value }) {
       <span className="object-panel-value">{value}</span>
     </div>
   );
+}
+
+function DsnTab({ status }) {
+  if (!status) {
+    return (
+      <div className="object-panel-section">
+        <div className="loading-spinner small" style={{ margin: "20px auto" }} />
+      </div>
+    );
+  }
+
+  const contact = status.status;
+  const isActive = contact && contact.active;
+
+  return (
+    <>
+      <div className="object-panel-section">
+        <div className={`dsn-contact-badge ${isActive ? "active" : "inactive"}`}>
+          <span className={`dsn-contact-dot ${isActive ? "active" : ""}`} />
+          {isActive ? "ACTIVE CONTACT" : "NO ACTIVE CONTACT"}
+        </div>
+      </div>
+
+      {isActive && (
+        <div className="object-panel-section">
+          <h3>Station <SourceBadge name="DSN Now" /></h3>
+          <Row label="Station" value={contact.friendly_name || contact.station} />
+          <Row label="Dish" value={contact.dish} />
+          {contact.azimuth && <Row label="Azimuth" value={`${parseFloat(contact.azimuth).toFixed(1)}\u00B0`} />}
+          {contact.elevation && <Row label="Elevation" value={`${parseFloat(contact.elevation).toFixed(1)}\u00B0`} />}
+          {contact.downleg_range && <Row label="Downleg Range" value={formatRange(contact.downleg_range)} />}
+          {contact.upleg_range && <Row label="Upleg Range" value={formatRange(contact.upleg_range)} />}
+          {contact.rtlt && <Row label="Round-Trip Light" value={formatRTLT(contact.rtlt)} />}
+        </div>
+      )}
+
+      {isActive && (contact.down_signals?.length > 0 || contact.up_signals?.length > 0) && (
+        <div className="object-panel-section">
+          <h3>Signals <SourceBadge name="DSN Now" /></h3>
+          {contact.down_signals?.filter(s => s.spacecraft).map((sig, i) => (
+            <div key={`d${i}`} className="transmitter-item">
+              <div className="tx-description">{"\u25BC"} Downlink — {sig.signal_type || "Unknown"}</div>
+              {sig.data_rate && sig.data_rate !== "0" && (
+                <div className="tx-detail">Data Rate: {formatDataRate(sig.data_rate)}</div>
+              )}
+              {sig.frequency && sig.frequency !== "0" && (
+                <div className="tx-detail">Frequency: {(parseFloat(sig.frequency) / 1e9).toFixed(3)} GHz</div>
+              )}
+              {sig.power && sig.power !== "0" && (
+                <div className="tx-detail">Power: {sig.power} dBm</div>
+              )}
+            </div>
+          ))}
+          {contact.up_signals?.filter(s => s.spacecraft).map((sig, i) => (
+            <div key={`u${i}`} className="transmitter-item">
+              <div className="tx-description">{"\u25B2"} Uplink — {sig.signal_type || "Unknown"}</div>
+              {sig.data_rate && sig.data_rate !== "0" && (
+                <div className="tx-detail">Data Rate: {formatDataRate(sig.data_rate)}</div>
+              )}
+              {sig.frequency && sig.frequency !== "0" && (
+                <div className="tx-detail">Frequency: {(parseFloat(sig.frequency) / 1e9).toFixed(3)} GHz</div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!isActive && (
+        <div className="object-panel-section">
+          <p style={{ color: "#667799", fontSize: "12px", lineHeight: 1.5 }}>
+            Not currently communicating with DSN ground stations.
+          </p>
+        </div>
+      )}
+
+      {status.updated_at && (
+        <div className="object-panel-section" style={{ paddingTop: 6 }}>
+          <div style={{ fontSize: "10px", color: "#556688" }}>
+            Updated: {new Date(status.updated_at).toLocaleTimeString()}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function formatRange(rangeStr) {
+  const km = parseFloat(rangeStr);
+  if (isNaN(km)) return rangeStr;
+  const AU = 149597870.7;
+  if (km > AU) return `${(km / AU).toFixed(2)} AU`;
+  if (km > 1e6) return `${(km / 1e6).toFixed(1)}M km`;
+  return `${Math.round(km).toLocaleString()} km`;
+}
+
+function formatRTLT(seconds) {
+  const s = parseFloat(seconds);
+  if (isNaN(s)) return seconds;
+  if (s > 3600) {
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = Math.floor(s % 60);
+    return `${h}h ${m}m ${sec}s`;
+  }
+  if (s > 60) {
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return `${m}m ${sec}s`;
+  }
+  return `${s.toFixed(1)}s`;
+}
+
+function formatDataRate(rateStr) {
+  const bps = parseFloat(rateStr);
+  if (isNaN(bps)) return rateStr;
+  if (bps >= 1e6) return `${(bps / 1e6).toFixed(1)} Mbps`;
+  if (bps >= 1e3) return `${(bps / 1e3).toFixed(1)} kbps`;
+  return `${Math.round(bps)} bps`;
 }
 
 function ResourceBar({ label, value, color }) {

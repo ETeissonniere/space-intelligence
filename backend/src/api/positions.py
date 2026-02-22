@@ -53,6 +53,49 @@ async def get_planet_positions(
     }
 
 
+@router.get("/positions/probes")
+async def get_probe_positions(
+    time: datetime | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    if time is None:
+        time = datetime.now(timezone.utc)
+
+    obj_q = select(CelestialObject).where(CelestialObject.object_type == "probe")
+    objects = (await db.execute(obj_q)).scalars().all()
+
+    probes = []
+    for obj in objects:
+        eph_q = (
+            select(EphemerisCache)
+            .where(EphemerisCache.object_id == obj.id)
+            .order_by(EphemerisCache.timestamp.desc())
+            .limit(1)
+        )
+        eph = (await db.execute(eph_q)).scalar_one_or_none()
+        if eph:
+            probes.append({
+                "id": obj.id,
+                "name": obj.name,
+                "type": obj.object_type,
+                "jpl_id": obj.jpl_id,
+                "x": eph.x,
+                "y": eph.y,
+                "z": eph.z,
+                "vx": eph.vx,
+                "vy": eph.vy,
+                "vz": eph.vz,
+                "extra_data": obj.extra_data or {},
+            })
+
+    return {
+        "time": time.isoformat(),
+        "coordinate_frame": "heliocentric_ecliptic_j2000",
+        "unit": "km",
+        "probes": probes,
+    }
+
+
 @router.get("/positions/satellites")
 async def get_satellite_positions(
     time: datetime | None = None,
@@ -294,6 +337,28 @@ async def get_object_trajectory(
             "type": "keplerian",
             **k,
         }
+
+    # Probes: return ephemeris path (not Keplerian - escape trajectories)
+    if obj.object_type == "probe":
+        eph_q = (
+            select(EphemerisCache)
+            .where(EphemerisCache.object_id == object_id)
+            .order_by(EphemerisCache.timestamp.asc())
+        )
+        ephs = (await db.execute(eph_q)).scalars().all()
+        if ephs:
+            return {
+                "object_id": object_id,
+                "type": "ephemeris_path",
+                "coordinate_frame": "heliocentric_ecliptic_j2000",
+                "unit": "km",
+                "count": len(ephs),
+                "x": [e.x for e in ephs],
+                "y": [e.y for e in ephs],
+                "z": [e.z for e in ephs],
+                "timestamps": [e.timestamp.isoformat() for e in ephs],
+            }
+        raise HTTPException(status_code=404, detail="No ephemeris data for probe")
 
     elem_q = (
         select(OrbitalElement)

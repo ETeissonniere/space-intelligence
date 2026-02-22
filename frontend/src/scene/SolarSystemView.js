@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { SOLAR_SCALE, PLANET_CONFIG, DEG2RAD, GAUSS_K, J2000_JD, AU_KM, getCircleTexture, SOLAR_TYPE_COLORS, SOLAR_ORBIT_COLORS, SOLAR_COMP_COLORS, COMP_CATEGORY_MAP } from "./constants.js";
+import { SOLAR_SCALE, PLANET_CONFIG, DEG2RAD, GAUSS_K, J2000_JD, AU_KM, getCircleTexture, getDiamondTexture, SOLAR_TYPE_COLORS, SOLAR_ORBIT_COLORS, SOLAR_COMP_COLORS, COMP_CATEGORY_MAP } from "./constants.js";
 import { getComposition } from "../data/spectralTypes.js";
 
 // J2000 mean orbital elements for planets (a in AU, angles in degrees, M0 at J2000)
@@ -45,6 +45,7 @@ export class SolarSystemView {
   constructor(scene) {
     this.group = new THREE.Group();
     scene.add(this.group);
+    this._scene = scene;
 
     this.planetMeshes = {};
     this.orbitLines = {};
@@ -54,6 +55,12 @@ export class SolarSystemView {
     this.asteroidData = null;
     this.sunLight = null;
 
+    // Probe sprites (individual sprites, not point cloud)
+    this.probeSprites = new Map(); // id -> sprite
+    this.probeLabels = new Map(); // id -> label sprite
+    this.probeData = null;
+    this._probeGroup = new THREE.Group();
+
     // Highlight sprite for hovered objects
     this._highlightSprite = null;
     this._highlightedName = null;
@@ -62,6 +69,7 @@ export class SolarSystemView {
 
     this._initPlanets();
     this._createOrbitRings();
+    this._createReferenceRings();
     this._createHighlightSprite();
   }
 
@@ -165,6 +173,145 @@ export class SolarSystemView {
       const line = new THREE.Line(geo, mat);
       this.group.add(line);
     }
+  }
+
+  _createReferenceRings() {
+    // Reference rings at 50 AU and 100 AU for deep space scale
+    const refs = [
+      { a: 50, opacity: 0.08 },
+      { a: 100, opacity: 0.05 },
+    ];
+    for (const ref of refs) {
+      const segments = 128;
+      const points = [];
+      for (let i = 0; i <= segments; i++) {
+        const angle = (i / segments) * Math.PI * 2;
+        points.push(new THREE.Vector3(
+          Math.cos(angle) * ref.a,
+          0,
+          Math.sin(angle) * ref.a
+        ));
+      }
+      const geo = new THREE.BufferGeometry().setFromPoints(points);
+      const mat = new THREE.LineBasicMaterial({
+        color: 0x445566,
+        transparent: true,
+        opacity: ref.opacity,
+      });
+      const line = new THREE.Line(geo, mat);
+      this.group.add(line);
+    }
+  }
+
+  _initProbes(probeData) {
+    // Clear existing probes
+    for (const sprite of this.probeSprites.values()) {
+      this._probeGroup.remove(sprite);
+      sprite.material.dispose();
+    }
+    for (const label of this.probeLabels.values()) {
+      this._probeGroup.remove(label);
+      label.material.dispose();
+    }
+    this.probeSprites.clear();
+    this.probeLabels.clear();
+
+    if (!this._probeGroup.parent) {
+      this.group.add(this._probeGroup);
+    }
+
+    this.probeData = probeData;
+    const texture = getDiamondTexture();
+
+    for (const probe of probeData.probes) {
+      // Diamond sprite with constant screen size
+      const mat = new THREE.SpriteMaterial({
+        map: texture,
+        transparent: true,
+        depthTest: false,
+        opacity: 0.9,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(0.08, 0.08, 1);
+      sprite.renderOrder = 50;
+      sprite.userData = { id: probe.id, name: probe.name, type: "probe", jpl_id: probe.jpl_id };
+
+      // Position from heliocentric km to scene AU
+      const x = probe.x * SOLAR_SCALE.distanceFactor;
+      const y = probe.z * SOLAR_SCALE.distanceFactor;
+      const z = -probe.y * SOLAR_SCALE.distanceFactor;
+      sprite.position.set(x, y, z);
+
+      this._probeGroup.add(sprite);
+      this.probeSprites.set(probe.id, sprite);
+
+      // Label (initially hidden, shown on hover)
+      const label = this._createLabelSprite(probe.name, 0x55ff88);
+      label.position.set(0, 0.06, 0);
+      label.visible = false;
+      sprite.add(label);
+      this.probeLabels.set(probe.id, label);
+    }
+  }
+
+  _updateProbes(probeData) {
+    if (!probeData || !probeData.probes) return;
+
+    // Re-init if count changed
+    if (!this.probeData || this.probeData.probes.length !== probeData.probes.length) {
+      this._initProbes(probeData);
+      return;
+    }
+
+    this.probeData = probeData;
+    for (const probe of probeData.probes) {
+      const sprite = this.probeSprites.get(probe.id);
+      if (!sprite) continue;
+      const x = probe.x * SOLAR_SCALE.distanceFactor;
+      const y = probe.z * SOLAR_SCALE.distanceFactor;
+      const z = -probe.y * SOLAR_SCALE.distanceFactor;
+      sprite.position.set(x, y, z);
+
+      // Apply filter visibility
+      const visible = !this._filterSet || this._filterSet.has(probe.id);
+      sprite.visible = visible;
+    }
+  }
+
+  highlightProbeById(objectId) {
+    if (!objectId) {
+      // Hide all probe labels
+      for (const label of this.probeLabels.values()) {
+        label.visible = false;
+      }
+      this._highlightSprite.visible = false;
+      this._highlightedName = null;
+      return;
+    }
+
+    const sprite = this.probeSprites.get(objectId);
+    if (sprite) {
+      // Show label for this probe
+      for (const [id, label] of this.probeLabels) {
+        label.visible = id === objectId;
+      }
+      this._highlightSprite.position.copy(sprite.position);
+      this._highlightSprite.scale.set(0.15, 0.15, 1);
+      this._highlightSprite.visible = true;
+      this._highlightedName = "probe_" + objectId;
+    }
+  }
+
+  getProbeSprites() {
+    return Array.from(this.probeSprites.values());
+  }
+
+  getProbeIdFromSprite(sprite) {
+    return sprite.userData?.id || null;
+  }
+
+  getProbeNameFromSprite(sprite) {
+    return sprite.userData?.name || null;
   }
 
   _createLabelSprite(text, color) {
@@ -426,7 +573,7 @@ export class SolarSystemView {
     this.asteroidPoints.geometry.attributes.color.needsUpdate = true;
   }
 
-  update(time, planetData, asteroidElements) {
+  update(time, planetData, asteroidElements, probePositions) {
     // Use client-side Keplerian propagation for planets if we have time
     if (time) {
       this._propagatePlanets(time);
@@ -440,6 +587,11 @@ export class SolarSystemView {
 
     if (this.asteroidData && time) {
       this._propagateAsteroids(time);
+    }
+
+    // Update probes (server-side positions, no client propagation)
+    if (probePositions) {
+      this._updateProbes(probePositions);
     }
   }
 

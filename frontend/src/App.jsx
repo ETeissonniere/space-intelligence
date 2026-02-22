@@ -5,6 +5,7 @@ import {
   getPlanetPositions,
   getSatellitePositions,
   getAsteroidElements,
+  getProbePositions,
   searchObjects,
   getObject,
   getObjectTrajectory,
@@ -21,23 +22,26 @@ import ColorLegend from "./components/ColorLegend.jsx";
 import KeyboardShortcuts from "./components/KeyboardShortcuts.jsx";
 import WorkerStatus from "./components/WorkerStatus.jsx";
 import InsightsPage from "./components/InsightsPage.jsx";
+import DsnOverview from "./components/DsnOverview.jsx";
 import "./App.css";
 
 export default function App() {
   const canvasRef = useRef(null);
   const sceneRef = useRef(null);
   const rafRef = useRef(null);
-  const lastFetchRef = useRef({ planets: 0, satellites: 0 });
+  const lastFetchRef = useRef({ planets: 0, satellites: 0, probes: 0 });
 
   const {
     viewMode,
     currentPage,
     loading,
     selectedObjectId,
+    dsnOverviewVisible,
     searchFilterIds,
     setPlanetPositions,
     setSatellitePositions,
     setAsteroidElements,
+    setProbePositions,
     setStats,
     setLoading,
     selectObject,
@@ -89,11 +93,12 @@ export default function App() {
     async function load() {
       try {
         // Check cache first for instant restore
-        const [cachedStats, cachedPlanets, cachedSats, cachedAsteroids] = await Promise.all([
+        const [cachedStats, cachedPlanets, cachedSats, cachedAsteroids, cachedProbes] = await Promise.all([
           getCached("stats"),
           getCached("planets"),
           getCached("satellites"),
           getCached("asteroids"),
+          getCached("probes"),
         ]);
 
         const hasCachedCore = cachedStats?.data && cachedPlanets?.data;
@@ -105,26 +110,33 @@ export default function App() {
           setPlanetPositions(cachedPlanets.data);
           setSatellitePositions(cachedSats.data);
           setAsteroidElements(cachedAsteroids.data);
+          if (cachedProbes?.data) setProbePositions(cachedProbes.data);
           lastFetchRef.current.planets = Date.now();
           lastFetchRef.current.satellites = Date.now();
+          lastFetchRef.current.probes = Date.now();
           setLoading(false);
 
           // If all cache entries are fresh, skip network fetch entirely
-          if (cachedStats.fresh && cachedPlanets.fresh && cachedSats.fresh && cachedAsteroids.fresh) {
+          if (cachedStats.fresh && cachedPlanets.fresh && cachedSats.fresh && cachedAsteroids.fresh
+              && cachedProbes?.fresh) {
             return;
           }
         }
 
         // Fetch fresh data (foreground if no cache, background if we restored from cache)
-        const [stats, planets] = await Promise.all([
+        const [stats, planets, probes] = await Promise.all([
           getStats(),
           getPlanetPositions(),
+          getProbePositions(),
         ]);
         setStats(stats);
         setPlanetPositions(planets);
+        setProbePositions(probes);
         lastFetchRef.current.planets = Date.now();
+        lastFetchRef.current.probes = Date.now();
         setCache("stats", stats);
         setCache("planets", planets);
+        setCache("probes", probes);
 
         // Load satellites and asteroids in parallel with per-batch progress
         const bgLoads = [
@@ -176,7 +188,9 @@ export default function App() {
         const data = await getObjectTrajectory(selectedObjectId);
         if (!sceneRef.current) return;
         const objectType = objData?.object_type || (data.type === "keplerian" ? "planet" : "satellite");
-        if (data.type === "keplerian") {
+        if (data.type === "ephemeris_path") {
+          sceneRef.current.setEphemerisPath(data, selectedObjectId);
+        } else if (data.type === "keplerian") {
           sceneRef.current.setKeplerianOrbit(data, objectType);
         } else {
           sceneRef.current.setOrbitTrajectory(data, selectedObjectId, objectType);
@@ -212,7 +226,9 @@ export default function App() {
       getObjectTrajectory(hoveredObjectId)
         .then((data) => {
           if (!sceneRef.current) return;
-          if (data.type === "keplerian") {
+          if (data.type === "ephemeris_path") {
+            sceneRef.current.setHoverEphemerisPath(data, hoveredObjectId);
+          } else if (data.type === "keplerian") {
             sceneRef.current.setHoverKeplerianOrbit(data, hoverType);
           } else {
             sceneRef.current.setHoverOrbitTrajectory(data, hoveredObjectId, hoverType);
@@ -270,6 +286,7 @@ export default function App() {
           planetPositions: state.planetPositions,
           satellitePositions: state.satellitePositions,
           asteroidElements: state.asteroidElements,
+          probePositions: state.probePositions,
         });
       }
 
@@ -308,6 +325,8 @@ export default function App() {
       } else if (e.key === "3") {
         const state = useStore.getState();
         state.setCurrentPage(state.currentPage === "insights" ? "visualization" : "insights");
+      } else if (e.key === "4") {
+        useStore.getState().toggleDsnOverview();
       } else if (e.key === "?") {
         useStore.getState().toggleShortcutsVisible();
       }
@@ -332,6 +351,11 @@ export default function App() {
           setSatellitePositions(sats);
           lastFetchRef.current.satellites = now;
         }
+        if (now - lastFetchRef.current.probes > 300_000) {
+          const probes = await getProbePositions(state.currentTime);
+          setProbePositions(probes);
+          lastFetchRef.current.probes = now;
+        }
       } catch (e) {
         console.warn("Refetch failed:", e);
       }
@@ -351,6 +375,7 @@ export default function App() {
         style={{ display: isVisualization ? "block" : "none" }}
       />
       <Toolbar />
+      <DsnOverview />
       {isVisualization && (
         <>
           <div className="footer-bar">

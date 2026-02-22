@@ -91,10 +91,13 @@ export class SceneManager {
     if (this.activeView === "solar_system") {
       if (data && (data.type === "planet" || data.type === "star" || data.type === "moon")) {
         this.solarView.highlightPlanet(data.name);
+      } else if (data && data.type === "probe") {
+        this.solarView.highlightProbeById(data.id);
       } else if (data && (data.type === "asteroid" || data.type === "comet")) {
         this.solarView.highlightAsteroidById(data.id);
       } else {
         this.solarView.highlightPlanet(null);
+        this.solarView.highlightProbeById(null);
       }
     } else {
       if (data && data.id) {
@@ -119,6 +122,14 @@ export class SceneManager {
 
   setHoverKeplerianOrbit(elements, objectType) {
     this.orbitRenderer.setHoverKeplerianOrbit(elements, this.activeView, objectType);
+  }
+
+  setEphemerisPath(trajectory, objectId) {
+    this.orbitRenderer.setSelectedEphemerisPath(trajectory, objectId);
+  }
+
+  setHoverEphemerisPath(trajectory, objectId) {
+    this.orbitRenderer.setHoverEphemerisPath(trajectory, objectId);
   }
 
   setSelectedSatellite(objectId) {
@@ -155,7 +166,7 @@ export class SceneManager {
       this.camera.near = 0.0001;
       this._animateCamera(new THREE.Vector3(0, 5, SOLAR_SCALE.cameraDistance));
       this.controls.minDistance = 0.01;
-      this.controls.maxDistance = 300;
+      this.controls.maxDistance = 500;
     } else {
       this.solarView.hide();
       this.earthView.show();
@@ -178,7 +189,7 @@ export class SceneManager {
   update(time, data) {
     this.controls.update();
     if (this.activeView === "solar_system") {
-      this.solarView.update(time, data.planetPositions, data.asteroidElements);
+      this.solarView.update(time, data.planetPositions, data.asteroidElements, data.probePositions);
     } else {
       this.earthView.update(time, data.satellitePositions);
     }
