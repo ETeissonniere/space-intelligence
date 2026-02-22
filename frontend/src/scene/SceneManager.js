@@ -67,9 +67,21 @@ export class SceneManager {
     this.picker.setView("earth_orbit", this.earthView);
 
     // Event listeners
-    canvas.addEventListener("click", (e) => this.picker.onClick(e));
+    this._onClick = (e) => this.picker.onClick(e);
+    canvas.addEventListener("click", this._onClick);
     this._throttledMouseMove = this._throttle((e) => this.picker.onMouseMove(e), 50);
     canvas.addEventListener("mousemove", this._throttledMouseMove);
+
+    // Handle WebGL context loss gracefully
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      console.warn("WebGL context lost");
+    };
+    this._onContextRestored = () => {
+      console.info("WebGL context restored");
+    };
+    canvas.addEventListener("webglcontextlost", this._onContextLost);
+    canvas.addEventListener("webglcontextrestored", this._onContextRestored);
   }
 
   _throttle(fn, ms) {
