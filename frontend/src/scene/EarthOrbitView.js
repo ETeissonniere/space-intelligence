@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { EARTH_SCALE, SAT_TYPE_COLORS, ORBIT_CLASS_COLORS, AGE_COLORS, COUNTRY_COLORS, getCircleTexture } from "./constants.js";
 
-const EARTH_TEXTURE_URL = "https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Blue_Marble_2002.png/1280px-Blue_Marble_2002.png";
+const EARTH_TEXTURE_URL = "/textures/earth.png";
 
 export class EarthOrbitView {
   constructor(scene) {
