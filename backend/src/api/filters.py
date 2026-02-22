@@ -2,12 +2,15 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cache import get_cached, set_cached
 from src.database import get_db
 from src.models import CelestialObject
 
 router = APIRouter()
 
 EARTH_TYPES = {"satellite", "rocket_body", "debris"}
+FILTERS_CACHE_PREFIX = "satdb:cache:filters"
+FILTERS_TTL = 300  # 5 minutes
 
 
 @router.get("/filters")
@@ -15,6 +18,11 @@ async def get_filter_options(
     view: str = Query(default="all", description="'earth' to limit to satellite types"),
     db: AsyncSession = Depends(get_db),
 ):
+    cache_key = f"{FILTERS_CACHE_PREFIX}:{view}"
+    cached = await get_cached(cache_key)
+    if cached is not None:
+        return cached
+
     type_q = (
         select(CelestialObject.object_type, func.count())
         .group_by(CelestialObject.object_type)
@@ -104,7 +112,7 @@ async def get_filter_options(
     )
     spectral_rows = (await db.execute(spectral_q)).all()
 
-    return {
+    result = {
         "types": [{"value": r[0], "count": r[1]} for r in type_rows],
         "sources": [{"value": r[0], "count": r[1]} for r in source_rows],
         "owners": [{"value": r[0], "count": r[1]} for r in owner_rows],
@@ -113,3 +121,5 @@ async def get_filter_options(
         "ops_statuses": [{"value": r[0], "count": r[1]} for r in ops_status_rows],
         "spectral_types": [{"value": r[0], "count": r[1]} for r in spectral_rows],
     }
+    await set_cached(cache_key, result, FILTERS_TTL)
+    return result
