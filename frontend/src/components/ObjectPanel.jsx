@@ -75,9 +75,11 @@ export default function ObjectPanel() {
   const elem = obj.current_elements;
   const meta = obj.metadata || {};
   const isProbe = obj.object_type === "probe";
+  const isSatType = ["satellite", "rocket_body", "debris"].includes(obj.object_type);
+  const opsStatus = meta.ops_status || (isSatType ? "?" : null);
   const hasOrbitData = !!(elem);
   const hasDetails = !!(meta.owner || meta.manufacturer || meta.state || meta.country ||
-    meta.ops_status || meta.close_approaches?.length || meta.transmitters?.length);
+    opsStatus || meta.close_approaches?.length || meta.transmitters?.length);
 
   return (
     <div className="object-panel">
@@ -116,6 +118,22 @@ export default function ObjectPanel() {
       <div className="object-panel-body">
         {activeTab === "Overview" && (
           <>
+            {meta.wiki_description && (
+              <div className="object-panel-section">
+                <p className="wiki-description">{meta.wiki_description}</p>
+                {meta.wikipedia_url && (
+                  <a
+                    className="wiki-link"
+                    href={meta.wikipedia_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Read more on Wikipedia
+                  </a>
+                )}
+              </div>
+            )}
+
             <div className="object-panel-section">
               <h3>Identification <SourceBadge name={SOURCE_LABELS[obj.source] || obj.source} /></h3>
               {obj.norad_id && <Row label="NORAD ID" value={obj.norad_id} />}
@@ -261,11 +279,11 @@ export default function ObjectPanel() {
 
         {activeTab === "Details" && (
           <>
-            {(meta.owner || meta.manufacturer || meta.state || meta.country || meta.ops_status) && (
+            {(meta.owner || meta.manufacturer || meta.state || meta.country || opsStatus) && (
               <div className="object-panel-section">
                 <h3>Metadata <SourceBadge name="GCAT" /></h3>
-                {meta.ops_status && (() => {
-                  const status = OPS_STATUS_LABELS[meta.ops_status] || { label: meta.ops_status, color: "#6b7280" };
+                {opsStatus && (() => {
+                  const status = OPS_STATUS_LABELS[opsStatus] || { label: opsStatus, color: "#6b7280" };
                   return (
                     <div className="object-panel-row">
                       <span className="object-panel-label">Op Status</span>
