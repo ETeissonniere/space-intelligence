@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timezone
-from xml.etree import ElementTree
+from defusedxml import ElementTree
 
 import httpx
 from redis.asyncio import Redis

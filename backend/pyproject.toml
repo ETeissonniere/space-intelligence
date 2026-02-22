@@ -15,4 +15,5 @@ dependencies = [
     "apscheduler>=3.10,<4.0",
     "slowapi>=0.1.9",
     "python-json-logger>=3.0",
+    "defusedxml>=0.7",
 ]
