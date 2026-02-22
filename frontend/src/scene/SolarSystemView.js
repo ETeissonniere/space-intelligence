@@ -711,6 +711,27 @@ export class SolarSystemView {
   getAsteroidTypeAtIndex(index) {
     return this.asteroidData && this.asteroidData.types ? this.asteroidData.types[index] : "asteroid";
   }
+
+  dispose() {
+    // Dispose probe sprites and labels
+    for (const sprite of this.probeSprites.values()) {
+      sprite.material.dispose();
+    }
+    for (const label of this.probeLabels.values()) {
+      if (label.material.map) label.material.map.dispose();
+      label.material.dispose();
+    }
+
+    // Dispose all children geometries and materials (planets, orbits, asteroids, etc.)
+    this.group.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (obj.material.map) obj.material.map.dispose();
+        obj.material.dispose();
+      }
+    });
+    if (this.group.parent) this.group.parent.remove(this.group);
+  }
 }
 
 function dateToJD(date) {

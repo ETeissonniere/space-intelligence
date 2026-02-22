@@ -570,4 +570,16 @@ export class EarthOrbitView {
   getSatelliteTypeAtIndex(index) {
     return this._filteredTypes ? this._filteredTypes[index] : null;
   }
+
+  dispose() {
+    // Dispose all children geometries and materials
+    this.group.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (obj.material.map) obj.material.map.dispose();
+        obj.material.dispose();
+      }
+    });
+    if (this.group.parent) this.group.parent.remove(this.group);
+  }
 }

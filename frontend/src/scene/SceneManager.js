@@ -272,9 +272,14 @@ export class SceneManager {
   }
 
   dispose() {
+    this.earthView.dispose();
+    this.solarView.dispose();
     this.renderer.dispose();
     this.controls.dispose();
     this.orbitRenderer.dispose();
+    this.canvas.removeEventListener("click", this._onClick);
     this.canvas.removeEventListener("mousemove", this._throttledMouseMove);
+    this.canvas.removeEventListener("webglcontextlost", this._onContextLost);
+    this.canvas.removeEventListener("webglcontextrestored", this._onContextRestored);
   }
 }
