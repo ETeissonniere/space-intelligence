@@ -24,6 +24,7 @@ CREATE INDEX idx_objects_type ON celestial_objects (object_type);
 CREATE INDEX idx_objects_name ON celestial_objects USING gin (name gin_trgm_ops);
 CREATE INDEX idx_objects_norad ON celestial_objects (norad_id) WHERE norad_id IS NOT NULL;
 CREATE INDEX idx_objects_source ON celestial_objects (source);
+CREATE INDEX idx_objects_metadata ON celestial_objects USING gin (metadata jsonb_path_ops);
 
 CREATE TABLE orbital_elements (
     id                      BIGSERIAL PRIMARY KEY,
