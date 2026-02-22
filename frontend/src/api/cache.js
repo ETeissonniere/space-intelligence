@@ -44,12 +44,12 @@ export async function getCached(key) {
 export async function setCache(key, data) {
   try {
     const db = await openDB();
-    await new Promise((resolve) => {
+    await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, "readwrite");
       const store = tx.objectStore(STORE_NAME);
       store.put({ data, timestamp: Date.now() }, key);
       tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
+      tx.onerror = () => reject(tx.error);
     });
     // Evict oldest entries if over limit
     await _evictOldEntries(db);
