@@ -408,25 +408,27 @@ async def _ingest_psatcat(db: AsyncSession, client: httpx.AsyncClient):
             processed += 1
             continue
 
-        try:
-            existing_q = select(CelestialObject).where(
-                CelestialObject.international_designator == piece
-            )
-            matches = (await db.execute(existing_q)).scalars().all()
-            for existing in matches:
-                existing_meta = dict(existing.extra_data) if existing.extra_data else {}
-                existing_meta.update(enrichment)
-                existing.extra_data = existing_meta
-                existing.updated_at = now
-                enriched += 1
-            await db.commit()
-        except Exception as e:
-            await db.rollback()
-            logger.warning(f"Error enriching piece {piece}: {e}")
+        existing_q = select(CelestialObject).where(
+            CelestialObject.international_designator == piece
+        )
+        matches = (await db.execute(existing_q)).scalars().all()
+        for existing in matches:
+            existing_meta = dict(existing.extra_data) if existing.extra_data else {}
+            existing_meta.update(enrichment)
+            existing.extra_data = existing_meta
+            existing.updated_at = now
+            enriched += 1
 
         processed += 1
-        if processed % BATCH_SIZE == 0:
+        if processed % 500 == 0:
+            await db.commit()
             logger.info(f"JSR psatcat progress: {processed}/{len(rows)} processed, {enriched} enriched")
+
+    try:
+        await db.commit()
+    except Exception as e:
+        await db.rollback()
+        logger.warning(f"Error committing psatcat batch: {e}")
     logger.info(f"JSR psatcat enrichment complete: {processed} processed, {enriched} enriched")
 
 
@@ -486,25 +488,27 @@ async def _ingest_launch_vehicles(db: AsyncSession, client: httpx.AsyncClient):
         # Look up human-readable name (in lv.tsv the name IS the code)
         lv_name = lv_name_map.get(lv_code, lv_code)
 
-        try:
-            existing_q = select(CelestialObject).where(
-                CelestialObject.international_designator == intl_des
-            )
-            matches = (await db.execute(existing_q)).scalars().all()
-            for existing in matches:
-                existing_meta = dict(existing.extra_data) if existing.extra_data else {}
-                existing_meta["launch_vehicle"] = lv_name
-                existing.extra_data = existing_meta
-                existing.updated_at = now
-                enriched += 1
-            await db.commit()
-        except Exception as e:
-            await db.rollback()
-            logger.warning(f"Error enriching launch vehicle for {intl_des}: {e}")
+        existing_q = select(CelestialObject).where(
+            CelestialObject.international_designator == intl_des
+        )
+        matches = (await db.execute(existing_q)).scalars().all()
+        for existing in matches:
+            existing_meta = dict(existing.extra_data) if existing.extra_data else {}
+            existing_meta["launch_vehicle"] = lv_name
+            existing.extra_data = existing_meta
+            existing.updated_at = now
+            enriched += 1
 
         processed += 1
-        if processed % BATCH_SIZE == 0:
+        if processed % 500 == 0:
+            await db.commit()
             logger.info(f"JSR launchlog progress: {processed}/{len(launchlog_rows)} processed, {enriched} enriched")
+
+    try:
+        await db.commit()
+    except Exception as e:
+        await db.rollback()
+        logger.warning(f"Error committing launchlog batch: {e}")
     logger.info(f"JSR launchlog enrichment complete: {processed} processed, {enriched} enriched")
 
 
