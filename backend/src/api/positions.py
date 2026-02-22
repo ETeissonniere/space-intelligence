@@ -236,7 +236,7 @@ async def get_satellite_positions(
         })
 
     rows_fetched = len(ids)
-    positions = propagate_omm_batch(elements, time)
+    positions = await asyncio.to_thread(propagate_omm_batch, elements, time)
 
     valid_ids = []
     valid_names = []
@@ -451,7 +451,7 @@ async def get_object_trajectory(
             "mean_anomaly_deg": elem.mean_anomaly_deg,
         }
 
-        positions = propagate_omm_trajectory(elem_dict, now, steps, step_minutes)
+        positions = await asyncio.to_thread(propagate_omm_trajectory, elem_dict, now, steps, step_minutes)
         x_list = []
         y_list = []
         z_list = []
