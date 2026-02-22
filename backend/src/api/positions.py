@@ -1,3 +1,4 @@
+import asyncio
 import math
 from datetime import datetime, timedelta, timezone
 
@@ -5,12 +6,17 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cache import get_cached, set_cached
 from src.database import get_db
 from src.limiter import limiter
 from src.models import CelestialObject, EphemerisCache, OrbitalElement
 from src.services.propagator import propagate_omm_batch, propagate_omm_trajectory
 
 router = APIRouter()
+
+PLANETS_CACHE_KEY = "satdb:cache:positions:planets"
+PROBES_CACHE_KEY = "satdb:cache:positions:probes"
+POSITIONS_TTL = 600  # 10 minutes
 
 
 @router.get("/positions/planets")
@@ -20,6 +26,12 @@ async def get_planet_positions(
     time: datetime | None = None,
     db: AsyncSession = Depends(get_db),
 ):
+    use_cache = time is None
+    if use_cache:
+        cached = await get_cached(PLANETS_CACHE_KEY)
+        if cached is not None:
+            return cached
+
     if time is None:
         time = datetime.now(timezone.utc)
 
@@ -60,12 +72,15 @@ async def get_planet_positions(
         for row in rows
     ]
 
-    return {
+    result = {
         "time": time.isoformat(),
         "coordinate_frame": "heliocentric_ecliptic_j2000",
         "unit": "km",
         "bodies": bodies,
     }
+    if use_cache:
+        await set_cached(PLANETS_CACHE_KEY, result, POSITIONS_TTL)
+    return result
 
 
 @router.get("/positions/probes")
@@ -75,6 +90,12 @@ async def get_probe_positions(
     time: datetime | None = None,
     db: AsyncSession = Depends(get_db),
 ):
+    use_cache = time is None
+    if use_cache:
+        cached = await get_cached(PROBES_CACHE_KEY)
+        if cached is not None:
+            return cached
+
     if time is None:
         time = datetime.now(timezone.utc)
 
@@ -121,12 +142,15 @@ async def get_probe_positions(
         for row in rows
     ]
 
-    return {
+    result = {
         "time": time.isoformat(),
         "coordinate_frame": "heliocentric_ecliptic_j2000",
         "unit": "km",
         "probes": probes,
     }
+    if use_cache:
+        await set_cached(PROBES_CACHE_KEY, result, POSITIONS_TTL)
+    return result
 
 
 @router.get("/positions/satellites")
