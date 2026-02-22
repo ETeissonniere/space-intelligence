@@ -1,9 +1,11 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cache import get_cached, set_cached
-from src.database import get_db
+from src.database import async_session, get_db
 from src.models import CelestialObject
 
 router = APIRouter()
@@ -11,6 +13,12 @@ router = APIRouter()
 EARTH_TYPES = {"satellite", "rocket_body", "debris"}
 FILTERS_CACHE_PREFIX = "satdb:cache:filters"
 FILTERS_TTL = 300  # 5 minutes
+
+
+async def _run_query(stmt):
+    """Execute a query in its own session so multiple queries can run concurrently."""
+    async with async_session() as session:
+        return (await session.execute(stmt)).all()
 
 
 @router.get("/filters")
@@ -30,14 +38,12 @@ async def get_filter_options(
     )
     if view == "earth":
         type_q = type_q.where(CelestialObject.object_type.in_(EARTH_TYPES))
-    type_rows = (await db.execute(type_q)).all()
 
     source_q = (
         select(CelestialObject.source, func.count())
         .group_by(CelestialObject.source)
         .order_by(func.count().desc())
     )
-    source_rows = (await db.execute(source_q)).all()
 
     owner_q = (
         select(
@@ -52,7 +58,6 @@ async def get_filter_options(
         .order_by(func.count().desc())
         .limit(100)
     )
-    owner_rows = (await db.execute(owner_q)).all()
 
     country_q = (
         select(
@@ -67,7 +72,6 @@ async def get_filter_options(
         .order_by(func.count().desc())
         .limit(100)
     )
-    country_rows = (await db.execute(country_q)).all()
 
     discipline_q = (
         select(
@@ -82,7 +86,6 @@ async def get_filter_options(
         .order_by(func.count().desc())
         .limit(100)
     )
-    discipline_rows = (await db.execute(discipline_q)).all()
 
     ops_status_q = (
         select(
@@ -96,7 +99,6 @@ async def get_filter_options(
         .group_by("ops_status")
         .order_by(func.count().desc())
     )
-    ops_status_rows = (await db.execute(ops_status_q)).all()
 
     spectral_q = (
         select(
@@ -110,7 +112,20 @@ async def get_filter_options(
         .group_by("spectral_type")
         .order_by(func.count().desc())
     )
-    spectral_rows = (await db.execute(spectral_q)).all()
+
+    # Run all 7 GROUP BY queries concurrently, each in its own session
+    (
+        type_rows, source_rows, owner_rows, country_rows,
+        discipline_rows, ops_status_rows, spectral_rows,
+    ) = await asyncio.gather(
+        _run_query(type_q),
+        _run_query(source_q),
+        _run_query(owner_q),
+        _run_query(country_q),
+        _run_query(discipline_q),
+        _run_query(ops_status_q),
+        _run_query(spectral_q),
+    )
 
     result = {
         "types": [{"value": r[0], "count": r[1]} for r in type_rows],
