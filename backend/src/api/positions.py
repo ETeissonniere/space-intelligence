@@ -24,29 +24,41 @@ async def get_planet_positions(
         time = datetime.now(timezone.utc)
 
     planet_types = ("star", "planet", "dwarf_planet", "moon")
-    obj_q = select(CelestialObject).where(CelestialObject.object_type.in_(planet_types))
-    objects = (await db.execute(obj_q)).scalars().all()
 
-    bodies = []
-    for obj in objects:
-        eph_q = (
-            select(EphemerisCache)
-            .where(EphemerisCache.object_id == obj.id)
-            .order_by(EphemerisCache.timestamp.desc())
-            .limit(1)
+    # Single query with DISTINCT ON to get latest ephemeris per object (fixes N+1)
+    latest_eph = (
+        select(EphemerisCache)
+        .distinct(EphemerisCache.object_id)
+        .order_by(EphemerisCache.object_id, EphemerisCache.timestamp.desc())
+        .subquery()
+    )
+    q = (
+        select(
+            CelestialObject.id,
+            CelestialObject.name,
+            CelestialObject.object_type,
+            CelestialObject.radius_km,
+            latest_eph.c.x,
+            latest_eph.c.y,
+            latest_eph.c.z,
         )
-        eph = (await db.execute(eph_q)).scalar_one_or_none()
+        .join(latest_eph, latest_eph.c.object_id == CelestialObject.id)
+        .where(CelestialObject.object_type.in_(planet_types))
+    )
+    rows = (await db.execute(q)).all()
 
-        if eph:
-            bodies.append({
-                "id": obj.id,
-                "name": obj.name,
-                "type": obj.object_type,
-                "x": eph.x,
-                "y": eph.y,
-                "z": eph.z,
-                "radius_km": obj.radius_km or 0,
-            })
+    bodies = [
+        {
+            "id": row.id,
+            "name": row.name,
+            "type": row.object_type,
+            "x": row.x,
+            "y": row.y,
+            "z": row.z,
+            "radius_km": row.radius_km or 0,
+        }
+        for row in rows
+    ]
 
     return {
         "time": time.isoformat(),
@@ -66,32 +78,48 @@ async def get_probe_positions(
     if time is None:
         time = datetime.now(timezone.utc)
 
-    obj_q = select(CelestialObject).where(CelestialObject.object_type == "probe")
-    objects = (await db.execute(obj_q)).scalars().all()
-
-    probes = []
-    for obj in objects:
-        eph_q = (
-            select(EphemerisCache)
-            .where(EphemerisCache.object_id == obj.id)
-            .order_by(EphemerisCache.timestamp.desc())
-            .limit(1)
+    # Single query with DISTINCT ON to get latest ephemeris per probe (fixes N+1)
+    latest_eph = (
+        select(EphemerisCache)
+        .distinct(EphemerisCache.object_id)
+        .order_by(EphemerisCache.object_id, EphemerisCache.timestamp.desc())
+        .subquery()
+    )
+    q = (
+        select(
+            CelestialObject.id,
+            CelestialObject.name,
+            CelestialObject.object_type,
+            CelestialObject.jpl_id,
+            CelestialObject.extra_data,
+            latest_eph.c.x,
+            latest_eph.c.y,
+            latest_eph.c.z,
+            latest_eph.c.vx,
+            latest_eph.c.vy,
+            latest_eph.c.vz,
         )
-        eph = (await db.execute(eph_q)).scalar_one_or_none()
-        if eph:
-            probes.append({
-                "id": obj.id,
-                "name": obj.name,
-                "type": obj.object_type,
-                "jpl_id": obj.jpl_id,
-                "x": eph.x,
-                "y": eph.y,
-                "z": eph.z,
-                "vx": eph.vx,
-                "vy": eph.vy,
-                "vz": eph.vz,
-                "extra_data": obj.extra_data or {},
-            })
+        .join(latest_eph, latest_eph.c.object_id == CelestialObject.id)
+        .where(CelestialObject.object_type == "probe")
+    )
+    rows = (await db.execute(q)).all()
+
+    probes = [
+        {
+            "id": row.id,
+            "name": row.name,
+            "type": row.object_type,
+            "jpl_id": row.jpl_id,
+            "x": row.x,
+            "y": row.y,
+            "z": row.z,
+            "vx": row.vx,
+            "vy": row.vy,
+            "vz": row.vz,
+            "extra_data": row.extra_data or {},
+        }
+        for row in rows
+    ]
 
     return {
         "time": time.isoformat(),
