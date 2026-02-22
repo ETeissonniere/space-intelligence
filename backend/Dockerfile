@@ -10,5 +10,8 @@ RUN uv sync --frozen
 
 COPY . .
 
+RUN adduser --disabled-password --no-create-home appuser
+USER appuser
+
 EXPOSE 8000
 CMD ["uv", "run", "uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
