@@ -1,11 +1,12 @@
 import math
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_db
 from src.ingestion.wikipedia import fetch_on_demand
+from src.limiter import limiter
 from src.models import CelestialObject, OrbitalElement
 from src.schemas.objects import ObjectDetail, ObjectListResponse, ObjectSummary, OrbitalElementOut
 
@@ -188,7 +189,9 @@ async def list_object_ids(
 
 
 @router.get("/objects/{object_id}", response_model=ObjectDetail)
+@limiter.limit("5/minute")
 async def get_object(
+    request: Request,
     object_id: int,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),

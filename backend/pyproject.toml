@@ -13,4 +13,6 @@ dependencies = [
     "sgp4>=2.23",
     "numpy>=2.0",
     "apscheduler>=3.10,<4.0",
+    "slowapi>=0.1.9",
+    "python-json-logger>=3.0",
 ]

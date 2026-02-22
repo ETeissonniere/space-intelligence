@@ -1,11 +1,12 @@
 import math
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_db
+from src.limiter import limiter
 from src.models import CelestialObject, EphemerisCache, OrbitalElement
 from src.services.propagator import propagate_omm_batch, propagate_omm_trajectory
 
@@ -13,7 +14,9 @@ router = APIRouter()
 
 
 @router.get("/positions/planets")
+@limiter.limit("10/minute")
 async def get_planet_positions(
+    request: Request,
     time: datetime | None = None,
     db: AsyncSession = Depends(get_db),
 ):
@@ -54,7 +57,9 @@ async def get_planet_positions(
 
 
 @router.get("/positions/probes")
+@limiter.limit("10/minute")
 async def get_probe_positions(
+    request: Request,
     time: datetime | None = None,
     db: AsyncSession = Depends(get_db),
 ):
@@ -97,7 +102,9 @@ async def get_probe_positions(
 
 
 @router.get("/positions/satellites")
+@limiter.limit("10/minute")
 async def get_satellite_positions(
+    request: Request,
     time: datetime | None = None,
     offset: int = Query(default=0, ge=0),
     limit: int | None = Query(default=None, ge=1),
@@ -224,7 +231,9 @@ async def get_satellite_positions(
 
 
 @router.get("/positions/asteroids")
+@limiter.limit("10/minute")
 async def get_asteroid_positions(
+    request: Request,
     offset: int = Query(default=0, ge=0),
     limit: int | None = Query(default=None, ge=1),
     db: AsyncSession = Depends(get_db),
@@ -318,7 +327,9 @@ _PLANET_KEPLERIAN = {
 
 
 @router.get("/positions/trajectory/{object_id}")
+@limiter.limit("10/minute")
 async def get_object_trajectory(
+    request: Request,
     object_id: int,
     steps: int = Query(default=120, le=360),
     db: AsyncSession = Depends(get_db),

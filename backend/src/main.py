@@ -1,16 +1,14 @@
 import redis.asyncio as aioredis
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
 from sqlalchemy import text
 
 from src.api.router import api_router
 from src.config import settings
 from src.database import engine
-
-limiter = Limiter(key_func=get_remote_address, default_limits=["60/minute"])
+from src.limiter import limiter
 
 app = FastAPI(title="SatDB", description="Solar System Object Tracker")
 app.state.limiter = limiter
