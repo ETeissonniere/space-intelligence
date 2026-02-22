@@ -89,9 +89,11 @@ def get_search_names(obj: CelestialObject) -> list[str]:
         names.append(f"{clean} (moon)")
         names.append(clean)
     elif obj.object_type == "probe":
-        # Try plain name first, then with " (spacecraft)" suffix
-        names.append(clean)
+        # Try disambiguated name first - many probe names are common words
+        # (e.g. "Lucy" -> Saint Lucy, "Dawn" -> twilight) that resolve to
+        # unrelated articles which aren't disambiguation pages.
         names.append(f"{clean} (spacecraft)")
+        names.append(clean)
     elif obj.object_type == "planet":
         names.append(f"{clean} (planet)")
         names.append(clean)
