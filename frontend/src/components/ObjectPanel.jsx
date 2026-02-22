@@ -26,6 +26,10 @@ const OPS_STATUS_LABELS = {
   "?": { label: "Unknown", color: "#6b7280" },
 };
 
+const WIKI_ENRICHABLE_TYPES = new Set([
+  "probe", "planet", "moon", "dwarf_planet", "satellite", "comet", "asteroid", "star",
+]);
+
 export default function ObjectPanel() {
   const { selectedObjectId, selectedObject, setSelectedObjectData, clearSelection } = useStore();
   const [activeTab, setActiveTab] = useState("Overview");
@@ -39,6 +43,22 @@ export default function ObjectPanel() {
       .then(setSelectedObjectData)
       .catch((e) => console.warn("Failed to load object:", e));
   }, [selectedObjectId]);
+
+  // Re-fetch after a delay to pick up on-demand Wikipedia data
+  useEffect(() => {
+    if (!selectedObject) return;
+    const meta = selectedObject.metadata || {};
+    if (meta.wiki_description) return; // already have it
+    if (meta.wiki_not_found) return; // already tried, not available
+    if (!WIKI_ENRICHABLE_TYPES.has(selectedObject.object_type)) return;
+
+    const timer = setTimeout(() => {
+      getObject(selectedObject.id)
+        .then(setSelectedObjectData)
+        .catch(() => {});
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [selectedObject]);
 
   useEffect(() => {
     if (!selectedObject || selectedObject.object_type !== "probe") return;
@@ -118,7 +138,7 @@ export default function ObjectPanel() {
       <div className="object-panel-body">
         {activeTab === "Overview" && (
           <>
-            {meta.wiki_description && (
+            {meta.wiki_description ? (
               <div className="object-panel-section">
                 <p className="wiki-description">{meta.wiki_description}</p>
                 {meta.wikipedia_url && (
@@ -132,7 +152,16 @@ export default function ObjectPanel() {
                   </a>
                 )}
               </div>
-            )}
+            ) : meta.wiki_not_found ? (
+              <div className="object-panel-section">
+                <p className="wiki-not-found">No Wikipedia description available for this object.</p>
+              </div>
+            ) : WIKI_ENRICHABLE_TYPES.has(obj.object_type) ? (
+              <div className="object-panel-section wiki-loading">
+                <span className="worker-spinner small" />
+                <span className="wiki-loading-text">Loading description...</span>
+              </div>
+            ) : null}
 
             <div className="object-panel-section">
               <h3>Identification <SourceBadge name={SOURCE_LABELS[obj.source] || obj.source} /></h3>

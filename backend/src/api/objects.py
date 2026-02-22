@@ -1,10 +1,11 @@
 import math
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_db
+from src.ingestion.wikipedia import fetch_on_demand
 from src.models import CelestialObject, OrbitalElement
 from src.schemas.objects import ObjectDetail, ObjectListResponse, ObjectSummary, OrbitalElementOut
 
@@ -187,11 +188,20 @@ async def list_object_ids(
 
 
 @router.get("/objects/{object_id}", response_model=ObjectDetail)
-async def get_object(object_id: int, db: AsyncSession = Depends(get_db)):
+async def get_object(
+    object_id: int,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+):
     q = select(CelestialObject).where(CelestialObject.id == object_id)
     obj = (await db.execute(q)).scalar_one_or_none()
     if not obj:
         raise HTTPException(status_code=404, detail="Object not found")
+
+    # On-demand Wikipedia enrichment: fetch in background if not cached yet
+    meta = obj.extra_data or {}
+    if not meta.get("wiki_description"):
+        background_tasks.add_task(_enrich_wiki_bg, object_id)
 
     elem_q = (
         select(OrbitalElement)
@@ -207,3 +217,21 @@ async def get_object(object_id: int, db: AsyncSession = Depends(get_db)):
         if derived:
             detail.derived_orbital = derived
     return detail
+
+
+async def _enrich_wiki_bg(object_id: int):
+    """Background task to fetch Wikipedia data for an object.
+
+    Uses its own DB session since the request session is closed by the time this runs.
+    """
+    from src.database import async_session
+
+    try:
+        async with async_session() as db:
+            obj = (await db.execute(
+                select(CelestialObject).where(CelestialObject.id == object_id)
+            )).scalar_one_or_none()
+            if obj:
+                await fetch_on_demand(db, obj)
+    except Exception:
+        pass  # best-effort, don't break the API

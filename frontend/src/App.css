@@ -548,6 +548,48 @@
   letter-spacing: 0.8px;
 }
 
+.wiki-description {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #aabbcc;
+  margin: 0;
+}
+
+.wiki-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 11px;
+  color: #6b8aff;
+  text-decoration: none;
+  opacity: 0.8;
+  transition: opacity 0.15s;
+}
+
+.wiki-link:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.wiki-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.wiki-loading-text {
+  font-size: 12px;
+  color: #667;
+  font-style: italic;
+}
+
+.wiki-not-found {
+  font-size: 12px;
+  color: #556;
+  font-style: italic;
+  margin: 0;
+}
+
 .object-panel-row {
   display: flex;
   justify-content: space-between;
