@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import signal
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
@@ -114,25 +115,37 @@ async def main():
     # Initial load
     await initial_load()
 
-    # Schedule periodic refreshes
+    # Schedule periodic refreshes with max_instances=1 to prevent overlapping runs
     scheduler = AsyncIOScheduler()
-    scheduler.add_job(lambda: _safe("celestrak", run_celestrak(), "CelesTrak"), "interval", hours=settings.celestrak_interval_hours)
-    scheduler.add_job(lambda: _safe("horizons", run_horizons(), "Horizons"), "interval", hours=settings.horizons_interval_hours)
-    scheduler.add_job(lambda: _safe("sbdb", run_sbdb(), "SBDB"), "interval", hours=settings.sbdb_interval_hours)
-    scheduler.add_job(lambda: _safe("neows", run_neows(), "NeoWs"), "interval", hours=settings.neows_interval_hours)
-    scheduler.add_job(lambda: _safe("jsr", run_jsr(), "JSR GCAT"), "interval", hours=settings.jsr_interval_hours)
-    scheduler.add_job(lambda: _safe("satcat_status", run_satcat_status(), "SATCAT status"), "interval", hours=settings.ops_status_interval_hours)
-    scheduler.add_job(lambda: _safe("orgs", run_orgs(), "Orgs"), "interval", hours=settings.orgs_interval_hours)
-    scheduler.add_job(lambda: _safe("cad", run_cad(), "CAD close approach"), "interval", hours=settings.cad_interval_hours)
-    scheduler.add_job(lambda: _safe("sentry", run_sentry(), "Sentry impact risk"), "interval", hours=settings.sentry_interval_hours)
-
-    scheduler.add_job(lambda: _safe("satnogs", run_satnogs(), "SatNOGS"), "interval", hours=settings.satnogs_interval_hours)
+    scheduler.add_job(lambda: _safe("celestrak", run_celestrak(), "CelesTrak"), "interval", hours=settings.celestrak_interval_hours, max_instances=1)
+    scheduler.add_job(lambda: _safe("horizons", run_horizons(), "Horizons"), "interval", hours=settings.horizons_interval_hours, max_instances=1)
+    scheduler.add_job(lambda: _safe("sbdb", run_sbdb(), "SBDB"), "interval", hours=settings.sbdb_interval_hours, max_instances=1)
+    scheduler.add_job(lambda: _safe("neows", run_neows(), "NeoWs"), "interval", hours=settings.neows_interval_hours, max_instances=1)
+    scheduler.add_job(lambda: _safe("jsr", run_jsr(), "JSR GCAT"), "interval", hours=settings.jsr_interval_hours, max_instances=1)
+    scheduler.add_job(lambda: _safe("satcat_status", run_satcat_status(), "SATCAT status"), "interval", hours=settings.ops_status_interval_hours, max_instances=1)
+    scheduler.add_job(lambda: _safe("orgs", run_orgs(), "Orgs"), "interval", hours=settings.orgs_interval_hours, max_instances=1)
+    scheduler.add_job(lambda: _safe("cad", run_cad(), "CAD close approach"), "interval", hours=settings.cad_interval_hours, max_instances=1)
+    scheduler.add_job(lambda: _safe("sentry", run_sentry(), "Sentry impact risk"), "interval", hours=settings.sentry_interval_hours, max_instances=1)
+    scheduler.add_job(lambda: _safe("satnogs", run_satnogs(), "SatNOGS"), "interval", hours=settings.satnogs_interval_hours, max_instances=1)
     scheduler.start()
 
     asyncio.create_task(dsn.poll_dsn_loop())
 
+    # Graceful shutdown on SIGTERM/SIGINT
+    shutdown_event = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    def _handle_signal():
+        logger.info("Received shutdown signal, stopping scheduler...")
+        scheduler.shutdown(wait=False)
+        shutdown_event.set()
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, _handle_signal)
+
     logger.info("Scheduler started, waiting...")
-    await asyncio.Event().wait()
+    await shutdown_event.wait()
+    logger.info("Worker shutdown complete")
 
 
 if __name__ == "__main__":
