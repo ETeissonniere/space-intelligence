@@ -5,6 +5,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://satdb:satdb_dev@db:5432/satdb"
     redis_url: str = "redis://redis:6379/0"
     nasa_api_key: str = "DEMO_KEY"
+    cors_origins: str = "http://localhost:5173"
     skyfield_data_dir: str = "/app/skyfield_data"
 
     celestrak_interval_hours: int = 6
