@@ -4,11 +4,14 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import cast, func, select, text, Date
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cache import get_cached, set_cached
 from src.database import get_db
 from src.ingestion.status import get_all_status
 from src.models import CelestialObject
 
 router = APIRouter(prefix="/insights")
+
+INSIGHTS_TTL = 300  # 5 minutes
 
 
 @router.get("/activity")
@@ -16,6 +19,11 @@ async def insights_activity(
     limit: int = Query(default=20, le=100),
     db: AsyncSession = Depends(get_db),
 ):
+    cache_key = f"satdb:cache:insights:activity:{limit}"
+    cached = await get_cached(cache_key)
+    if cached is not None:
+        return cached
+
     # Newest objects
     newest_q = (
         select(
@@ -101,11 +109,18 @@ async def insights_activity(
     upcoming.sort(key=lambda x: x["date"])
     upcoming = upcoming[:limit]
 
-    return {"newest": newest, "decayed": decayed, "upcoming_approaches": upcoming}
+    result = {"newest": newest, "decayed": decayed, "upcoming_approaches": upcoming}
+    await set_cached(cache_key, result, INSIGHTS_TTL)
+    return result
 
 
 @router.get("/fleet")
 async def insights_fleet(db: AsyncSession = Depends(get_db)):
+    cache_key = "satdb:cache:insights:fleet"
+    cached = await get_cached(cache_key)
+    if cached is not None:
+        return cached
+
     # By ops_status (normalize case: both 'P' and 'p' mean Partially Operational)
     ops_expr = func.upper(CelestialObject.extra_data["ops_status"].astext)
     ops_q = (
@@ -179,13 +194,15 @@ async def insights_fleet(db: AsyncSession = Depends(get_db)):
     )
     disc_rows = (await db.execute(disc_q)).all()
 
-    return {
+    result = {
         "by_ops_status": [{"value": r[0], "count": r[1]} for r in ops_rows],
         "by_orbit_class": [{"value": r[0], "count": r[1]} for r in orbit_rows],
         "top_owners": [{"value": r[0], "count": r[1]} for r in owner_rows],
         "top_countries": [{"value": r[0], "count": r[1]} for r in country_rows],
         "by_discipline": [{"value": r[0], "count": r[1]} for r in disc_rows],
     }
+    await set_cached(cache_key, result, INSIGHTS_TTL)
+    return result
 
 
 @router.get("/risks")
@@ -193,6 +210,11 @@ async def insights_risks(
     limit: int = Query(default=20, le=100),
     db: AsyncSession = Depends(get_db),
 ):
+    cache_key = f"satdb:cache:insights:risks:{limit}"
+    cached = await get_cached(cache_key)
+    if cached is not None:
+        return cached
+
     # PHA count
     pha_q = select(func.count()).select_from(CelestialObject).where(
         CelestialObject.is_potentially_hazardous.is_(True)
@@ -279,16 +301,23 @@ async def insights_risks(
     approaches.sort(key=lambda x: x["miss_distance_km"])
     closest = approaches[:limit]
 
-    return {
+    result = {
         "pha_count": pha_count,
         "pha_objects": pha_objects,
         "impact_risk": impact_risk,
         "closest_approaches": closest,
     }
+    await set_cached(cache_key, result, INSIGHTS_TTL)
+    return result
 
 
 @router.get("/health")
 async def insights_health(db: AsyncSession = Depends(get_db)):
+    cache_key = "satdb:cache:insights:health"
+    cached = await get_cached(cache_key)
+    if cached is not None:
+        return cached
+
     # Total objects
     total_q = select(func.count()).select_from(CelestialObject)
     total = (await db.execute(total_q)).scalar() or 0
@@ -312,12 +341,14 @@ async def insights_health(db: AsyncSession = Depends(get_db)):
     # Worker status
     worker_status = await get_all_status()
 
-    return {
+    result = {
         "total_objects": total,
         "by_type": by_type,
         "last_update": last_update,
         "worker_status": worker_status,
     }
+    await set_cached(cache_key, result, INSIGHTS_TTL)
+    return result
 
 
 @router.get("/trends")
@@ -325,6 +356,11 @@ async def insights_trends(
     weeks: int = Query(default=12, le=52),
     db: AsyncSession = Depends(get_db),
 ):
+    cache_key = f"satdb:cache:insights:trends:{weeks}"
+    cached = await get_cached(cache_key)
+    if cached is not None:
+        return cached
+
     now = datetime.now(timezone.utc)
     start = now - timedelta(weeks=weeks)
 
@@ -357,9 +393,11 @@ async def insights_trends(
 
     added_in_period = sum(w["total"] for w in weekly.values())
 
-    return {
+    result = {
         "weeks": list(weekly.values()),
         "total_objects": total,
         "added_in_period": added_in_period,
         "period_weeks": weeks,
     }
+    await set_cached(cache_key, result, INSIGHTS_TTL)
+    return result
