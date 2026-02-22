@@ -25,6 +25,61 @@ import InsightsPage from "./components/InsightsPage.jsx";
 import DsnOverview from "./components/DsnOverview.jsx";
 import "./App.css";
 
+function HoverOrbitEffect({ sceneRef }) {
+  const hoveredObjectId = useStore((s) => s.hoveredObjectId);
+  const hoveredObjectType = useStore((s) => s.hoveredObjectType);
+  const selectedObjectId = useStore((s) => s.selectedObjectId);
+  const hoverTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+
+    if (!hoveredObjectId || !sceneRef.current) {
+      if (sceneRef.current) sceneRef.current.clearHoverOrbit();
+      return;
+    }
+
+    if (hoveredObjectId === selectedObjectId) {
+      if (sceneRef.current) sceneRef.current.clearHoverOrbit();
+      return;
+    }
+
+    const hoverType = hoveredObjectType || "satellite";
+    hoverTimeoutRef.current = setTimeout(() => {
+      getObjectTrajectory(hoveredObjectId)
+        .then((data) => {
+          if (!sceneRef.current) return;
+          if (data.type === "ephemeris_path") {
+            sceneRef.current.setHoverEphemerisPath(data, hoveredObjectId);
+          } else if (data.type === "keplerian") {
+            sceneRef.current.setHoverKeplerianOrbit(data, hoverType);
+          } else {
+            sceneRef.current.setHoverOrbitTrajectory(data, hoveredObjectId, hoverType);
+          }
+        })
+        .catch(() => {});
+    }, 200);
+
+    return () => {
+      if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    };
+  }, [hoveredObjectId, selectedObjectId, hoveredObjectType]);
+
+  return null;
+}
+
+function ColorModeEffect({ sceneRef }) {
+  const colorMode = useStore((s) => s.colorMode);
+
+  useEffect(() => {
+    if (sceneRef.current) {
+      sceneRef.current.setColorMode(colorMode);
+    }
+  }, [colorMode]);
+
+  return null;
+}
+
 export default function App() {
   const canvasRef = useRef(null);
   const sceneRef = useRef(null);
@@ -218,44 +273,6 @@ export default function App() {
     fetchTrajectory();
   }, [selectedObjectId]);
 
-  // Fetch orbit trajectory on hover (debounced)
-  const hoverTimeoutRef = useRef(null);
-  const { hoveredObjectId, hoveredObjectType } = useStore();
-
-  useEffect(() => {
-    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-
-    if (!hoveredObjectId || !sceneRef.current) {
-      if (sceneRef.current) sceneRef.current.clearHoverOrbit();
-      return;
-    }
-
-    if (hoveredObjectId === selectedObjectId) {
-      if (sceneRef.current) sceneRef.current.clearHoverOrbit();
-      return;
-    }
-
-    const hoverType = hoveredObjectType || "satellite";
-    hoverTimeoutRef.current = setTimeout(() => {
-      getObjectTrajectory(hoveredObjectId)
-        .then((data) => {
-          if (!sceneRef.current) return;
-          if (data.type === "ephemeris_path") {
-            sceneRef.current.setHoverEphemerisPath(data, hoveredObjectId);
-          } else if (data.type === "keplerian") {
-            sceneRef.current.setHoverKeplerianOrbit(data, hoverType);
-          } else {
-            sceneRef.current.setHoverOrbitTrajectory(data, hoveredObjectId, hoverType);
-          }
-        })
-        .catch(() => {});
-    }, 200);
-
-    return () => {
-      if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-    };
-  }, [hoveredObjectId, selectedObjectId, hoveredObjectType]);
-
   // Apply search filter to scene
   useEffect(() => {
     if (!sceneRef.current) return;
@@ -268,14 +285,6 @@ export default function App() {
       sceneRef.current.switchView(viewMode);
     }
   }, [viewMode]);
-
-  // Apply color mode to scene
-  const { colorMode } = useStore();
-  useEffect(() => {
-    if (sceneRef.current) {
-      sceneRef.current.setColorMode(colorMode);
-    }
-  }, [colorMode]);
 
   // Animation loop - use refs to avoid re-creating rAF on every state change
   useEffect(() => {
@@ -390,6 +399,8 @@ export default function App() {
         className="scene-canvas"
         style={{ display: isVisualization ? "block" : "none" }}
       />
+      <HoverOrbitEffect sceneRef={sceneRef} />
+      <ColorModeEffect sceneRef={sceneRef} />
       <Toolbar />
       <DsnOverview />
       {isVisualization && (
