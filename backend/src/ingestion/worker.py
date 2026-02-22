@@ -129,8 +129,6 @@ async def main():
     scheduler.add_job(lambda: _safe("satnogs", run_satnogs(), "SatNOGS"), "interval", hours=settings.satnogs_interval_hours, max_instances=1)
     scheduler.start()
 
-    asyncio.create_task(dsn.poll_dsn_loop())
-
     # Graceful shutdown on SIGTERM/SIGINT
     shutdown_event = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -143,8 +141,17 @@ async def main():
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, _handle_signal)
 
+    dsn_task = asyncio.create_task(dsn.poll_dsn_loop(shutdown_event))
+
     logger.info("Scheduler started, waiting...")
     await shutdown_event.wait()
+
+    dsn_task.cancel()
+    try:
+        await dsn_task
+    except asyncio.CancelledError:
+        pass
+
     logger.info("Worker shutdown complete")
 
 

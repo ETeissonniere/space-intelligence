@@ -85,8 +85,8 @@ async def list_objects(
     discipline: str | None = None,
     ops_status: str | None = None,
     spectral_type: str | None = None,
-    limit: int = Query(default=100, le=10000),
-    offset: int = 0,
+    limit: int = Query(default=100, ge=1, le=10000),
+    offset: int = Query(default=0, ge=0),
     db: AsyncSession = Depends(get_db),
 ):
     q = select(CelestialObject)
