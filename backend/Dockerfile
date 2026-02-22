@@ -11,6 +11,7 @@ RUN uv sync --frozen
 COPY . .
 
 RUN adduser --disabled-password --no-create-home appuser
+ENV UV_CACHE_DIR=/tmp/uv-cache
 USER appuser
 
 EXPOSE 8000
