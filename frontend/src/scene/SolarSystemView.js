@@ -296,10 +296,23 @@ export class SolarSystemView {
         label.visible = id === objectId;
       }
       this._highlightSprite.position.copy(sprite.position);
-      this._highlightSprite.scale.set(0.15, 0.15, 1);
+      this._highlightSprite.scale.set(0.3, 0.3, 1);
       this._highlightSprite.visible = true;
       this._highlightedName = "probe_" + objectId;
     }
+  }
+
+  getObjectPosition(objectId, objectType) {
+    if (objectType === "probe") {
+      const sprite = this.probeSprites.get(objectId);
+      if (sprite) return sprite.position.clone();
+    } else if (objectType === "planet" || objectType === "star" || objectType === "moon" || objectType === "dwarf_planet") {
+      // Try to find by name in planetMeshes
+      for (const [name, mesh] of Object.entries(this.planetMeshes)) {
+        if (mesh.userData?.id === objectId) return mesh.position.clone();
+      }
+    }
+    return null;
   }
 
   getProbeSprites() {

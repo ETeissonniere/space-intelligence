@@ -20,10 +20,11 @@ export const useStore = create((set) => ({
   // Selection
   selectedObjectId: null,
   selectedObject: null,
-  selectObject: (id) => set({ selectedObjectId: id, selectedObject: null }),
+  selectedObjectHint: null, // { type, name } from search results, available immediately
+  selectObject: (id, hint) => set({ selectedObjectId: id, selectedObject: null, selectedObjectHint: hint || null }),
   setSelectedObjectData: (data) => set({ selectedObject: data }),
   clearSelection: () =>
-    set({ selectedObjectId: null, selectedObject: null, orbitTrajectory: null }),
+    set({ selectedObjectId: null, selectedObject: null, selectedObjectHint: null, orbitTrajectory: null }),
 
   // Hover
   hoveredObjectId: null,

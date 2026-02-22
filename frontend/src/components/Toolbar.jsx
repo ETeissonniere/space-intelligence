@@ -17,6 +17,13 @@ export default function Toolbar() {
 
   const hasFilters = Object.values(activeFilters).some((v) => v);
 
+  // Clear search when view mode changes (covers keyboard shortcuts too)
+  useEffect(() => {
+    setQuery("");
+    setResults([]);
+    setShowResults(false);
+  }, [viewMode]);
+
   // Combined search + filter effect
   useEffect(() => {
     const hasQuery = query && query.length >= 2;
@@ -77,9 +84,18 @@ export default function Toolbar() {
     }
   }, [highlightedIndex]);
 
+  const EARTH_ORBIT_TYPES = new Set(["satellite", "debris", "rocket_body"]);
+
   const handleSelect = (obj) => {
-    selectObject(obj.id);
+    selectObject(obj.id, { type: obj.object_type, name: obj.name });
     setShowResults(false);
+
+    if (!EARTH_ORBIT_TYPES.has(obj.object_type)) {
+      // Non-earth-orbit objects: clear search filter and switch to solar system
+      setQuery("");
+      setSearchFilterIds(null);
+      setViewMode("solar_system");
+    }
   };
 
   const handleClear = () => {
@@ -87,6 +103,11 @@ export default function Toolbar() {
     setResults([]);
     setShowResults(false);
     if (!hasFilters) setSearchFilterIds(null);
+  };
+
+  const handleSwitchView = (mode) => {
+    setSearchFilterIds(null);
+    setViewMode(mode);
   };
 
   const { searchFilterIds, satellitePositions } = useStore();
@@ -102,13 +123,13 @@ export default function Toolbar() {
       <div className="view-toggle">
         <button
           className={viewMode === "solar_system" && currentPage === "visualization" ? "active" : ""}
-          onClick={() => setViewMode("solar_system")}
+          onClick={() => handleSwitchView("solar_system")}
         >
           Solar System
         </button>
         <button
           className={viewMode === "earth_orbit" && currentPage === "visualization" ? "active" : ""}
-          onClick={() => setViewMode("earth_orbit")}
+          onClick={() => handleSwitchView("earth_orbit")}
         >
           Earth Orbit
         </button>

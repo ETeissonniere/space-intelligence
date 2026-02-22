@@ -448,6 +448,13 @@ export class EarthOrbitView {
     this.satellitePoints.geometry.setDrawRange(0, drawCount);
     this.satellitePoints.geometry.attributes.position.needsUpdate = true;
     this.satellitePoints.geometry.attributes.color.needsUpdate = true;
+
+    // Re-sync highlight sprite to selected satellite's new buffer index
+    if (this._selectedSatId) {
+      const newIdx = filteredIds.indexOf(this._selectedSatId);
+      this._highlightedIndex = -1; // force update
+      this.highlightSatellite(newIdx);
+    }
   }
 
   _propagatePositions(time, data) {

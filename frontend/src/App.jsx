@@ -57,12 +57,13 @@ export default function App() {
       canvasRef.current,
       async (objectData) => {
         if (objectData && objectData.id) {
-          selectObject(objectData.id);
+          selectObject(objectData.id, { type: objectData.type, name: objectData.name });
         } else if (objectData && objectData.lookupByName) {
           try {
             const results = await searchObjects(objectData.name, 1);
             if (results.items && results.items.length > 0) {
-              selectObject(results.items[0].id);
+              const item = results.items[0];
+              selectObject(item.id, { type: item.object_type, name: item.name });
             }
           } catch (e) {
             console.warn("Name lookup failed:", e);
@@ -172,6 +173,13 @@ export default function App() {
       sceneRef.current.setSelectedSatellite(selectedObjectId || null);
       if (selectedObjectId) {
         sceneRef.current.focusOnObject(selectedObjectId);
+        // Set selected object immediately from hint if available
+        const hint = useStore.getState().selectedObjectHint;
+        if (hint) {
+          sceneRef.current.setSelectedObject(selectedObjectId, hint.type, hint.name);
+        }
+      } else {
+        sceneRef.current.setSelectedObject(null);
       }
     }
     if (!selectedObjectId || !sceneRef.current) {
@@ -187,6 +195,9 @@ export default function App() {
           try {
             objData = await getObject(selectedObjectId);
           } catch { /* fall through */ }
+        }
+        if (sceneRef.current && objData) {
+          sceneRef.current.setSelectedObject(selectedObjectId, objData.object_type, objData.name);
         }
         const data = await getObjectTrajectory(selectedObjectId);
         if (!sceneRef.current) return;
@@ -322,8 +333,10 @@ export default function App() {
         e.preventDefault();
         useStore.getState().togglePlay();
       } else if (e.key === "1") {
+        useStore.getState().setSearchFilterIds(null);
         useStore.getState().setViewMode("solar_system");
       } else if (e.key === "2") {
+        useStore.getState().setSearchFilterIds(null);
         useStore.getState().setViewMode("earth_orbit");
       } else if (e.key === "3") {
         const state = useStore.getState();

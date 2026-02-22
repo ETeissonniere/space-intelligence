@@ -96,8 +96,24 @@ export class SceneManager {
       } else if (data && (data.type === "asteroid" || data.type === "comet")) {
         this.solarView.highlightAsteroidById(data.id);
       } else {
-        this.solarView.highlightPlanet(null);
-        this.solarView.highlightProbeById(null);
+        // No hover — fall back to selected object reticle
+        const selType = this._selectedObjectType;
+        const selId = this._selectedObjectId;
+        if (selType === "planet" || selType === "star" || selType === "moon" || selType === "dwarf_planet") {
+          this.solarView.highlightProbeById(null);
+          // Planet highlight uses name — look up from mesh
+          this.solarView.highlightPlanet(selId ? this._selectedObjectName : null);
+        } else if (selType === "probe") {
+          this.solarView.highlightPlanet(null);
+          this.solarView.highlightProbeById(selId);
+        } else if (selType === "asteroid" || selType === "comet") {
+          this.solarView.highlightPlanet(null);
+          this.solarView.highlightProbeById(null);
+          this.solarView.highlightAsteroidById(selId);
+        } else {
+          this.solarView.highlightPlanet(null);
+          this.solarView.highlightProbeById(null);
+        }
       }
     } else {
       if (data && data.id) {
@@ -132,6 +148,15 @@ export class SceneManager {
     this.orbitRenderer.setHoverEphemerisPath(trajectory, objectId);
   }
 
+  setSelectedObject(objectId, objectType, objectName) {
+    this._selectedObjectId = objectId || null;
+    this._selectedObjectType = objectType || null;
+    this._selectedObjectName = objectName || null;
+
+    // Immediately apply highlight so it shows without waiting for a hover event
+    this._handleHover(null);
+  }
+
   setSelectedSatellite(objectId) {
     this.earthView.setSelectedSatellite(objectId);
   }
@@ -140,6 +165,12 @@ export class SceneManager {
     if (!objectId) return;
     if (this.activeView === "earth_orbit") {
       const pos = this.earthView.getObjectPosition(objectId);
+      if (!pos) return;
+      this._focusTarget = pos.clone();
+      this._focusProgress = 0;
+    } else if (this.activeView === "solar_system") {
+      const objectType = this._selectedObjectType;
+      const pos = this.solarView.getObjectPosition(objectId, objectType);
       if (!pos) return;
       this._focusTarget = pos.clone();
       this._focusProgress = 0;
