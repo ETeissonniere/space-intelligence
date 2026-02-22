@@ -3,6 +3,14 @@ const TIMEOUT_MS = 30_000;
 const MAX_RETRIES = 3;
 const BACKOFF_MS = [1000, 2000, 4000];
 
+class ApiError extends Error {
+  constructor(status, statusText) {
+    super(`API ${status}: ${statusText}`);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 async function fetchJSON(path, params = {}) {
   const url = new URL(path, window.location.origin);
   for (const [k, v] of Object.entries(params)) {
@@ -17,18 +25,14 @@ async function fetchJSON(path, params = {}) {
       const resp = await fetch(url, { signal: controller.signal });
       clearTimeout(timer);
       if (!resp.ok) {
-        if (resp.status >= 400 && resp.status < 500) {
-          throw new Error(`API ${resp.status}: ${resp.statusText}`);
-        }
-        throw new Error(`API ${resp.status}: ${resp.statusText}`);
+        throw new ApiError(resp.status, resp.statusText);
       }
       return resp.json();
     } catch (err) {
       clearTimeout(timer);
       lastError = err;
-      // Don't retry client errors (4xx) — they were thrown above and won't reach here
-      // unless it's a network/timeout error, which we should retry
-      if (err.message?.startsWith("API 4")) throw err;
+      // Don't retry client errors (4xx) — they won't succeed on retry
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) throw err;
       if (attempt < MAX_RETRIES) {
         await new Promise((r) => setTimeout(r, BACKOFF_MS[attempt]));
       }
